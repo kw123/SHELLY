@@ -12,6 +12,8 @@ import pwd
 import datetime
 import time
 import json
+import statsSqlIgnore	# option: statistics states into the SQL logger or not
+import deviceTags	# Indigo 2026.1 device tags: every device of the plugin gets the tag of the plugin, color from the plugin config
 import copy
 import math
 import re
@@ -33,8 +35,10 @@ import urllib
 import requests
 try:
 	from urllib.parse import quote as urlQuote
+	from urllib.parse import unquote_plus as urlUnquote
 except:
 	from urllib import quote as urlQuote
+	from urllib import unquote_plus as urlUnquote
 
 import traceback
 
@@ -76,6 +80,8 @@ kDefaultPluginPrefs = {
 				"tempDigits":				"1",
 				"energyDigits":				"1",
 				"powerDigits":				"1",
+				"statsDefault_Temperature":	True, "statsDefault_Humidity":True, "statsDefault_Pressure":True, "statsDefault_Gas_concentration":True, "statsDefault_lux":True,
+				"statsDefault_power":		False, "statsDefault_current":False, "statsDefault_voltage":False, "statsDefault_energyToday":False, "statsDefault_energy15":False,
 				"voltageDigits":			"1",
 				"currentDigits":			"1",
 				"unfiCurl":					"/usr/bin/curl",
@@ -83,6 +89,7 @@ kDefaultPluginPrefs = {
 				"logStateChanges":			"no",
 				"gen2SubscribeWs":			"on",
 				"gen2WsMinUpdateSeconds":	"2",
+				"analogChangePercent":		"3",
 				"gen2MqttBroker":			"off",
 				"gen2MqttPort":				"1883",
 				"gen2MqttUser":				"",
@@ -108,6 +115,7 @@ _externalSensorDevTypes			= ["ext_temperature","ext_humidity"]
 _childDevTypes					= {	"ext_temperature":{			"state":"Temperature",	"dataKey":"tC",	"nameExt":"_ext_Temp_"},
 									"ext_humidity":{			"state":"Humidity",		"dataKey":"hum","nameExt":"_ext_hum_"},
 									"shellyht-child":{			"state":"Humidity",		"dataKey":"hum","nameExt":"_hum_"},
+									"shellyflood-child":{		"state":"",				"dataKey":"",	"nameExt":"_temp_"},
 									"shellyswitch25-child":{	"state":"",				"dataKey":"",	"nameExt":"_relay-2"},
 									"shellyix3-child":{			"state":"",				"dataKey":"",	"nameExt":"_input-2"},
 									"shelly4pro-child":{		"state":"",				"dataKey":"",	"nameExt":"_relay-2"},
@@ -507,7 +515,7 @@ _emptyProps = {	# switches
 						"tempUnits":"C"
 						},
 
-				"shellyem-child":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+				"shellyem-child":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":False, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
 						"parentIndigoId":0,"children":"{}","isParent":False,"isChild":True,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":100,  "expirationSeconds":180,"displaySelect":"power"},
 						"setPageActionPageOnShellyDev":{"0":"relay/0?","1":"relay/1?"},
@@ -537,7 +545,7 @@ _emptyProps = {	# switches
 						"tempUnits":"C"
 						},
 
-				"shellyem3-child":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+				"shellyem3-child":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":False, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
 						"parentIndigoId":0,"children":"{}","isParent":False,"isChild":True,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":100,  "expirationSeconds":180,"displaySelect":"power"},
 						"setPageActionPageOnShellyDev":{"0":"relay/0?","1":"relay/1?"},
@@ -561,7 +569,7 @@ _emptyProps = {	# switches
 						"tempUnits":"C"
 						},
 
-				"shellypro3em-child":{"gen":2, "props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+				"shellypro3em-child":{"gen":2, "props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":False, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
 						"parentIndigoId":0,"children":"{}","isParent":False,"isChild":True,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":180,"displaySelect":"power"},
 						"childTypes_Sensors":[],
@@ -683,7 +691,23 @@ _emptyProps = {	# switches
 						},
 
 				# gen2+ mmwave presence sensor (presence gen4): presence + presencezone:200.., illuminance:0. zones are dynamic components, not in Shelly.GetStatus
-				"shellygen2presence":{"gen":2, "gen2StatusMethod":"Shelly.GetComponents", "props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":False, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+				"shellygen2presence":{"gen":2, "gen2StatusMethod":"Shelly.GetComponents",
+						# actions (webhooks) on the device that call the plugin http listener: [event, component, url query]. ${ev.x} is filled in by the device
+						"gen2Webhooks":[["presencezone.presence", "presencezone", "presence=${ev.value}"],
+										["presencezone.counter",  "presencezone", "numObjects=${ev.num_objects}"],
+										["illuminance.change",    "illuminance",  "illumination=${ev.illumination}"]],
+						"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":False, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
+						"parentIndigoId":0,"children":"{}","isParent":True,"isChild":False,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":180, "positionUpdateSeconds":"10", "regularUpdateSeconds":"60" },
+						"childTypes_Sensors":[],
+						"childTypes_SplitDevices":[],
+						"tempUnits":"C"
+						},
+
+				# gen4 EV wall charger (TopAC 22kW, id evpc02-..): service:0 + virtual components boolean:200 start charging, enum:200 charger state,
+				# number:200 current limit (A), number:201 session energy (kWh), number:202 session duration (min), object:200 phase a/b/c + totals. virtual components are not in Shelly.GetStatus
+				"shellyevcharger":{"gen":2, "gen2StatusMethod":"Shelly.GetComponents",
+						"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":True, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":False, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
 						"parentIndigoId":0,"children":"{}","isParent":True,"isChild":False,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":180 },
 						"childTypes_Sensors":[],
@@ -913,9 +937,9 @@ _emptyProps = {	# switches
 						"childTypes_SplitDevices":[]
 						},
 
-				"shellyflood":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+				"shellyflood":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":True, "SupportsSensorValue":False, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
-						"parentIndigoId":0,"children":"{}","isParent":False,"isChild":False,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":50400,"displaySelect":"Temperature","SupportsBatteryLevel":True },
+						"parentIndigoId":0,"children":"{}","isParent":True,"isChild":False,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":50400,"displaySelect":"Flood","SupportsBatteryLevel":True },
 						"setPageActionPageOnShellyDev":{},
 						"action_url":	{
 										"2":{
@@ -926,11 +950,28 @@ _emptyProps = {	# switches
 											}
 										},
 						"childTypes_Sensors":[],
-						"childTypes_SplitDevices":[],
+						"childTypes_SplitDevices":["shellyflood-child"],
 						"tempUnits":"C"
 						},
 
 				# ok
+				"shellyflood-child":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":False, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
+						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
+						"parentIndigoId":0,"children":"{}","isParent":False,"isChild":True,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":50400,"displaySelect":"Temperature","SupportsBatteryLevel":True},
+						"setPageActionPageOnShellyDev":{},
+						"action_url":	{
+										"2":{
+											"settings/actions?enabled=true&index=0&name=":	{"report_url":"data"}
+											},
+										"1":{
+											"settings/?report_url":							{"none":"data"}
+											}
+										},
+						"childTypes_Sensors":[],
+						"childTypes_SplitDevices":[],
+						"tempUnits":"C"
+						},
+
 				"shellyht":{"props":{"isShellyDevice":True, "usesInputForOnOff":False, "isRelay":False, "devNo":0, "SupportsOnState":False, "SupportsSensorValue":True, "SupportsStatusRequest":True, "AllowOnStateChange":False,
 						"SupportsColor":False, "SupportsRGB":False, "SupportsWhite":False, "SupportsWhiteTemperature":False, "SupportsRGBandWhiteSimultaneously":False, "SupportsTwoWhiteLevels":False, "SupportsTwoWhiteLevelsSimultaneously":False,
 						"parentIndigoId":0,"children":"{}","isParent":True,"isChild":False,"ipNumber":"", "MAC":"","pollingFrequency":-1, "automaticPollingFrequency":60,  "expirationSeconds":50400,"displaySelect":"Temperature","SupportsBatteryLevel":True},
@@ -1022,6 +1063,30 @@ _statusActionPage	= {"1":"settings", "2":"settings/actions"}
 
 _sqlLoggerIgnoreStates			= "sensorvalue_ui, updateReason, lastStatusChange, lastOnOffChange, displayStatus, lastMessageFromDevice, lastSuccessfullConfigPush"
 
+# housekeeping states that change all the time: written not more often than this [secs], the first write and all other states are not limited
+_stateMinWriteSeconds			= {"WiFi_rssi":300, "lastMessageFromDevice":60, "illumination":120, "zones":60, "numObjects":10}
+# analog values: only written if changed by more than x% (plugin config analogChangePercent, voltage fixed 5%) AND more than this absolute value, or the last write is older than _analogRefreshSeconds
+# absolute values are above the measured noise of a shelly pro em at low load (power +-0.3W, current +-0.002A, pf +-0.04, volt +-0.7), there x% would be smaller than the display resolution
+_analogChangeMin				= {"power":1., "apparentPower":1., "current":0.01, "currentN":0.01, "powerFactor":0.05, "frequency":0.1, "voltage":1.}
+_analogFixedPercent				= {"voltage":5.}
+_analogRefreshSeconds			= 300
+class _MissingChildDevice: # takes the place of a gen1 child device that was not created (option off in the parent device edit)
+	id = 0; name = ""; deviceTypeId = ""; enabled = False; states = {}; pluginProps = {}
+	def updateStateImageOnServer(self, image): return
+	def updateStateOnServer(self, key, value, **kwargs): return
+_missingChild					= _MissingChildDevice()
+_noOnOffDevTypes				= ["shellyem-child", "shellyem3-child", "shellypro3em-child"] # meters without a relay: no on/off, the value is power
+_onlineOnOffDevTypes			= ["shellypro3em"] # parent without a relay: on/off = device is online (off when expired), not power
+_resetEnergyDevTypes			= ["shellyem", "shellyem-child", "shellyem3", "shellyem3-child", "shellypro3em", "shellypro3em-child"] # device edit: button reset energy counters
+_gen1EmChannels					= {"shellyem":2, "shellyem3":3}
+_gen2EvChargerIds				= ["evpc02"]	# shelly device id prefix of EV chargers (TopAC 22kW wall charger)
+_evChargerStates				= {"charger_free":"free", "charger_insert":"car plugged in", "charger_free_fault":"free, fault", "charger_wait":"waiting", "charger_charging":"charging",
+								   "charger_pause":"paused", "charger_end":"charging ended", "charger_fault":"FAULT"}
+_gen2LiveSeconds				= 120# websocket / mqtt message within this time: the same event as action url (webhook) is ignored
+_presenceMinMoveMeters			= 0.5 # position states: only written if a person moved more than this (measured spread of a person sitting: +-0.25m), or after _analogRefreshSeconds
+# have their own states (onOffState, numObjects, illumination): no entry in action_from_device from websocket / mqtt events
+_noActionFromDeviceComps		= ["presence", "presencezone", "illuminance"]
+
 _debugAreas 					= ["SetupDevices","HTTPlistener","Polling","Ping","Actions","SQLSuppresslog","Special","WebSocket","MQTT","all"]
 
 ## this is devId --> ipnumber, copied to self.SHELLY[ip#] = copy.deepCopy(_emptyShelly)
@@ -1031,7 +1096,21 @@ _emptyShelly 					= { "ipNumber":"", "MAC":"", "lastCheck":0, "state":"", "reset
 									"wsState":"", "wsConnected":False, "wsThreadNumber":0, "mqttConnected":False}
 
 
-_GlobalConst_fillMinMaxStates 	= {"Temperature":1, "Pressure":1, "Humidity":0, "Gas_concentration":0, "lux":0} # sensor state: decimals of min / max / ave
+_GlobalConst_fillMinMaxStates 	= {"Temperature":1, "Pressure":1, "Humidity":0, "Gas_concentration":0, "lux":0, "power":"powerDigits", "current":"currentDigits", "voltage":"voltageDigits"} # sensor state: decimals of min / max / ave (number or plugin config digits)
+_energyDayStates				= {"energy":"energy", "energyReturned":"energy returned"} # counters: consumption today / yesterday = increase of the counter since midnight
+_energyDaySuffixes				= ["Today", "Yesterday", "TodayDate", "At0", "Reset"] # At0 = switchpoints (counter at the start of day / week / month / year, json, like homematic), Reset = date of the last counter reset
+_energyStringSuffixes			= ["TodayDate", "At0", "Reset"]
+_energy15Suffixes				= ["Last15Min"]
+_energyDaysBack					= ["Yesterday", "Day_2", "Day_3", "Day_4", "Day_5", "Day_6"] # energy used 1 .. 6 days ago
+_energyPeriods					= ["Week", "Month", "Year"]
+_energyAt0Keys					= ["day", "week", "month", "year"]
+_energyHistSuffixes				= ["Day_2", "Day_3", "Day_4", "Day_5", "Day_6", "ThisWeek", "LastWeek", "ThisMonth", "LastMonth", "ThisYear", "LastYear"]
+_energyInterval					= 900 # secs: energy used per quarter hour (:00 :15 :30 :45)
+_minMaxNoMin					= ["power"] # power: only max and average (min is mostly 0)
+_minMaxDefaultOff				= ["power", "current", "voltage"] # energy meter values: daily statistics only when switched on (many devices have them)
+_statsTypes						= [("Temperature", True), ("Humidity", True), ("Pressure", True), ("Gas_concentration", True), ("lux", True),
+									("power", False), ("current", False), ("voltage", False), ("energyToday", False), ("energy15", False), ("energyHistory", False)] # plugin config "statsDefault_<type>", initial value
+_minMaxLabels					= {"Temperature":"temperature", "Pressure":"pressure", "Humidity":"humidity", "Gas_concentration":"gas concentration", "lux":"lux", "power":"power", "current":"current", "voltage":"voltage"}
 _minMaxSuffixes					= ["MinToday", "MinTodayAt", "MaxToday", "MaxTodayAt", "AveToday", "MinYesterday", "MinYesterdayAt", "MaxYesterday", "MaxYesterdayAt", "AveYesterday"]
 _defaultDateStampFormat			= "%Y-%m-%d %H:%M:%S"
 
@@ -1045,6 +1124,7 @@ class Plugin(indigo.PluginBase):
 ####-------------------------------------------------------------------------####
 	def __init__(self, pluginId, pluginDisplayName, pluginVersion, pluginPrefs):
 		indigo.PluginBase.__init__(self, pluginId, pluginDisplayName, pluginVersion, pluginPrefs)
+		self.tagAvailable = deviceTags.setup("shelly", "8E24AA", self)	# Indigo 2026.1 device tags: True if this Indigo has them (tag name, default color, this plugin)
 
 		self.pluginShortName 			= "shellyDirect"
 
@@ -1257,6 +1337,9 @@ class Plugin(indigo.PluginBase):
 			self.pushRequest 				= -1
 			self.queueActive	  			= False
 			self.SHELLY						= {}
+			self.ignoredChildren		= set() # child device ids switched off in the parent device edit
+			self.stateLastWrite			= {} # (devId, state) --> time of last write, see _stateMinWriteSeconds
+			self.ENERGYDAY					= {}  # energy today: {devId:{state:{day, today, last}}}
 			self.MINMAX						= {}  # sensor statistics: {devId:{state:{day, min, minAt, max, maxAt, integral, seconds, lastValue, lastTime}}}
 			self.SUMDEVS					= {}  # sum devices: {sumDevId:{"sources":{slot:(srcDevId, state)}, "values":{slot:value}}}
 			self.sumSourceIndex				= {}  # {srcDevId:[sumDevIds]}
@@ -1297,6 +1380,8 @@ class Plugin(indigo.PluginBase):
 			try: 	self.powerDigits		 = int(self.pluginPrefs.get("powerDigits", 1))
 			except:	self.powerDigits		 = 1
 
+			self.statsDefault = self.readStatsDefaults(self.pluginPrefs)
+
 			try: 	self.voltageDigits		 = int(self.pluginPrefs.get("voltageDigits", 1))
 			except:	self.voltageDigits		 = 1
 
@@ -1315,6 +1400,8 @@ class Plugin(indigo.PluginBase):
 			self.logStateChanges			= self.pluginPrefs.get("logStateChanges", "no")
 
 			self.gen2SubscribeWs			= self.pluginPrefs.get("gen2SubscribeWs", "on") == "on"
+			try:	self.analogChangePercent	= float(self.pluginPrefs.get("analogChangePercent", "3"))
+			except:	self.analogChangePercent	= 3.
 			try:	self.gen2WsMinUpdateSeconds	= float(self.pluginPrefs.get("gen2WsMinUpdateSeconds", "2"))
 			except:	self.gen2WsMinUpdateSeconds	= 2.
 			self.wsSrc						= "indigo-shellyDirect-{}".format(os.getpid())
@@ -1388,8 +1475,16 @@ class Plugin(indigo.PluginBase):
 # 		get config
 ######################################################################################
 
+	####-------------------------------------------------------------------------####
+	def getPrefsConfigUiValues(self):
+		(valuesDict, errorsDict) = indigo.PluginBase.getPrefsConfigUiValues(self)
+		deviceTags.uiValues(valuesDict)	# Indigo 2026.1 device tags: shows the config section if this Indigo has them
+		return (valuesDict, errorsDict)
+
 ####-------------------------------------------------------------------------####
 	def validatePrefsConfigUi(self, valuesDict):
+		statsSqlIgnore.prefsChanged(valuesDict)	# default for the statistics states in the SQL logger changed: all devices
+		deviceTags.prefsChanged(valuesDict)	# Indigo 2026.1 device tags: tags on / off or the color changed: all devices of the plugin
 
 
 		self.debugLevel			= []
@@ -1433,6 +1528,13 @@ class Plugin(indigo.PluginBase):
 		self.voltageDigits				= int(valuesDict["voltageDigits"])  # 0/1/2
 		self.currentDigits				= int(valuesDict["currentDigits"])  # 0/1/2
 
+		newStats = self.readStatsDefaults(valuesDict)
+		if newStats != getattr(self, "statsDefault", newStats):
+			self.statsDefault = newStats
+			for dev in indigo.devices.iter(self.pluginId): # devices set to "default" get / lose their statistics states
+				if dev.deviceTypeId != _sumDevType: dev.stateListOrDisplayStateIdChanged()
+		self.statsDefault = newStats
+
 		self.IndigoServerIPNumber 		= valuesDict["IndigoServerIPNumber"]
 		self.portOfIndigoServer 		= int(valuesDict["portOfIndigoServer"])
 		self.userIDOfShellyDevices 		= valuesDict["userIDOfShellyDevices"]
@@ -1440,6 +1542,8 @@ class Plugin(indigo.PluginBase):
 		self.sensorApiVersion			= valuesDict["sensorApiVersion"]
 
 		self.gen2SubscribeWs			= valuesDict.get("gen2SubscribeWs", "on") == "on"
+		try:	self.analogChangePercent	= float(valuesDict.get("analogChangePercent", "3"))
+		except:	self.analogChangePercent	= 3.
 		try:	self.gen2WsMinUpdateSeconds	= float(valuesDict.get("gen2WsMinUpdateSeconds", "2"))
 		except:	self.gen2WsMinUpdateSeconds	= 2.
 		if self.gen2SubscribeWs: # (re)start listeners, threads stop by themselves when switched off
@@ -1723,6 +1827,11 @@ class Plugin(indigo.PluginBase):
 		for devId in list(self.SHELLY):
 			if devId == 0: continue
 			if devId == devIdSelect or devIdSelect ==0:
+				if self.gen2HasWebhooks(devId): # gen2+: actions = webhooks on the device
+					threading.Thread(name=u'self.webhookPush', target=self.gen2PushWebhooksThread, args=(devId,), daemon=True).start()
+					valuesDict["MSG"] = "actions push to {} started, see indigo log".format(devId)
+					continue
+				if self.isGen2(devId): continue
 				self.indiLOG.log(20, "forcing push of config to {};  pushIdActive:{}".format(devId, self.SHELLY[devId]["pushIdActive"]) )
 				self.indiLOG.log(10, "...last props params send:\n{}".format(json.dumps(self.SHELLY[devId]["lastSuccessfullConfigPush"], sort_keys=True, indent=2)) )
 				if self.SHELLY[devId]["pushIdActive"] in ["enabled","waiting", "active"]:
@@ -1939,6 +2048,515 @@ class Plugin(indigo.PluginBase):
 		return
 
 ####-------------------------------------------------------------------------####
+	def childEnableField(self, childType, childNo):
+		# device edit of a parent: field childEnable_<child type>_<n>. external sensors are numbered from 0 in the children dict, the others from 1
+		return "childEnable_{}_{}".format(childType, int(childNo) + 1 if childType in _externalSensorDevTypes else int(childNo))
+
+####-------------------------------------------------------------------------####
+	def childWanted(self, props, childType, childNo):
+		# default on. off: the child is not created and ignored if it exists
+		try:	return "{}".format(props.get(self.childEnableField(childType, childNo), True)).lower() not in ["false", "0", "no"]
+		except Exception:	return True
+
+####-------------------------------------------------------------------------####
+	def updateIgnoredChildren(self, parentId, props):
+		try:
+			children = self.SHELLY[int(parentId)]["children"]
+			for childType in children:
+				for childNo in children[childType]:
+					if self.childWanted(props, childType, childNo):	self.ignoredChildren.discard(children[childType][childNo])
+					else:											self.ignoredChildren.add(children[childType][childNo])
+		except Exception:
+			pass
+		return
+
+####-------------------------------------------------------------------------####
+	def closedDeviceConfigUi(self, valuesDict, userCancelled, typeId, devId):
+		# after the device edit is saved (not in validate: indigo would overwrite the children prop of the parent with the old values)
+		try:
+			if userCancelled or typeId not in _emptyProps or devId not in self.SHELLY or self.SHELLY[devId].get("isChild", False): return
+			if typeId == "shellyevcharger":
+				threading.Thread(name=u'self.chargerPushConfig', target=self.chargerPushConfig, args=(devId, dict(valuesDict)), daemon=True).start()
+				return
+			threading.Thread(name=u'self.createMissingChildren', target=self.createMissingChildren, args=(devId,), daemon=True).start()
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	####  EV charger settings in device edit: read from the device when the edit opens, only changed values are sent after save (Service.SetConfig id 0)
+	def chargerReadConfig(self, devId):
+		try:
+			if devId not in self.SHELLY: return None
+			data, retCode = self.execShellySend(self.SHELLY[devId]["ipNumber"], "rpc/Service.GetConfig?id=0", timeoutMax=3)
+			if retCode == "0" and isinstance(data, dict) and "auto_balance" in data: return data
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return None
+
+	def chargerFieldsFromConfig(self, cfg):
+		# device config --> device edit field values (all strings / bools)
+		ab = cfg.get("auto_balance") or {}
+		def txt(x): return "" if x is None else "{}".format(x)
+		return {"evc_autoCharge":			bool(cfg.get("auto_charge", False)),
+				"evc_insertHandshake":		bool(cfg.get("insert_handshake", False)),
+				"evc_chargeLimit":			txt(cfg.get("global_charge_limit") or 0),	# menu, 0 = off (no limit)
+				"evc_timeLimit":			txt(cfg.get("global_time_limit") or 0),
+				"evc_randomDelay":			bool((cfg.get("randomize_delay") or {}).get("enable", False)),
+				"evc_balanceEnable":		bool(ab.get("enable", False)),
+				"evc_balanceEmIp":			txt(ab.get("em_ip")),
+				"evc_balanceMode":			txt(ab.get("mode", "grid")),
+				"evc_balanceMaxCurrent":	txt(ab.get("max_current")),
+				"evc_balanceBuffer":		txt(ab.get("current_buffer")),
+				"evc_balanceExcludeSelf":	bool(ab.get("exclude_self_current", True)),
+				"evc_balancePhase":			txt(ab.get("phase_key")),
+				"evc_balanceTimeout":		txt(ab.get("timeout_handle", "keep")),
+				"evc_balancePvOverload":	txt(ab.get("pv_overload_handle", "stop"))}
+
+	def chargerConfigToFields(self, values, devId):
+		try:
+			cfg = self.chargerReadConfig(int(devId)) if "{}".format(devId).isdigit() else None
+			if cfg is None:
+				values["evc_loaded"] = False
+				values["evc_status"] = "charger not reachable: settings are not read and will not be sent"
+				return
+			values.update(self.chargerFieldsFromConfig(cfg))
+			values["evc_loaded"] = True
+			values["evc_status"] = "read from the charger at {}".format(datetime.datetime.now().strftime("%H:%M:%S"))
+			# list menus need the current device value as option
+			for field, known in [("evc_balanceMode", ["grid", "pv"]), ("evc_balanceTimeout", ["keep", "stop"]), ("evc_balancePvOverload", ["stop", "grid"])]:
+				if values[field] not in known: self.indiLOG.log(20, "{}: charger setting {} has value >{}<, not in the menu ({})".format(indigo.devices[int(devId)].name, field, values[field], known))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+	def chargerValidate(self, valuesDict, errorDict):
+		# numbers or empty (= no limit) ; returns True if ok
+		ok = True
+		for field, lo, hi, allowEmpty in [("evc_restoreAmps", 6, 32, valuesDict.get("evc_restoreMode", "last") != "fixed"), ("evc_balanceMaxCurrent", 6, 250, False), ("evc_balanceBuffer", 0, 50, False)]:
+			value = "{}".format(valuesDict.get(field, "")).strip()
+			if value == "" and allowEmpty: continue
+			try:
+				x = float(value)
+				if lo <= x <= hi: continue
+			except: pass
+			errorDict[field] = "number {}..{}{}".format(lo, hi, " or empty" if allowEmpty else "")
+			ok = False
+		return ok
+
+	def hhmm(self, text):
+		# "7", "7:00", "07:00", "22:30" --> "07:00" ; None if not a 24 hour time
+		try:
+			parts = "{}".format(text).strip().replace(".", ":").split(":")
+			hh = int(parts[0]); mm = int(parts[1]) if len(parts) > 1 and parts[1] != "" else 0
+			if len(parts) > 2 or not (0 <= hh <= 23 and 0 <= mm <= 59): return None
+			return "{:02d}:{:02d}".format(hh, mm)
+		except:	return None
+
+	def chargerWindowPeriodic(self, now):
+		# charging time window (device edit or action): at start time send start charging, at stop time stop charging. called once a minute
+		try:
+			hm = now.strftime("%H:%M")
+			weekday = now.weekday() < 5
+			for dev in indigo.devices.iter("self.shellyevcharger"):
+				if not dev.enabled: continue
+				props = dev.pluginProps
+				if "{}".format(props.get("evc_windowEnable", False)).lower() != "true": continue
+				days = props.get("evc_windowDays", "all")
+				if (days == "weekdays" and not weekday) or (days == "weekend" and weekday): continue
+				for field, on in [("evc_windowStart", True), ("evc_windowStop", False)]:
+					if self.hhmm(props.get(field, "")) != hm: continue
+					self.indiLOG.log(20, "{}: charging time window {} {} charging".format(dev.name, hm, "start" if on else "stop"))
+					threading.Thread(target=self.gen2ChargerSend, args=(dev, "rpc/Boolean.Set?id=200&value={}".format("true" if on else "false"), dev.id), daemon=True).start()
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+	def chargerSetWindow(self, dev, values):
+		# set the time window in the device props: enable / disable, start / stop hh:mm, days
+		enable = "{}".format(values.get("evc_windowEnable", True)).lower() == "true"
+		start, stop = self.hhmm(values.get("evc_windowStart", "")), self.hhmm(values.get("evc_windowStop", ""))
+		if enable and (start is None or stop is None):
+			return "start / stop must be 24 hour times hh:mm, eg 07:00 and 10:00"
+		props = dev.pluginProps
+		props["evc_windowEnable"] = enable
+		if start is not None:	props["evc_windowStart"] = start
+		if stop  is not None:	props["evc_windowStop"]  = stop
+		if values.get("evc_windowDays", "") in ["all", "weekdays", "weekend"]: props["evc_windowDays"] = values["evc_windowDays"]
+		dev.replacePluginPropsOnServer(props)
+		msg = "charging window {} {}-{} {}".format("ON" if enable else "OFF", props.get("evc_windowStart", ""), props.get("evc_windowStop", ""), props.get("evc_windowDays", "all"))
+		self.indiLOG.log(20, "{}: {}".format(dev.name, msg))
+		return msg
+
+	# single setting from action / menu: setting id --> (config path, kind)
+	_chargerSettings = {"autoCharge":		(["auto_charge"],						"flag"),
+						"chargeLimit":		(["global_charge_limit"],				"numOrNone"),
+						"timeLimit":		(["global_time_limit"],					"numOrNone"),
+						"randomDelay":		(["randomize_delay", "enable"],			"flag"),
+						"balanceEnable":	(["auto_balance", "enable"],			"flag"),
+						"balanceMode":		(["auto_balance", "mode"],				"text"),
+						"balanceMaxCurrent":(["auto_balance", "max_current"],		"num"),
+						"balanceBuffer":	(["auto_balance", "current_buffer"],	"num"),
+						"balanceEmIp":		(["auto_balance", "em_ip"],				"text")}
+
+	def chargerSetOne(self, dev, setting, value):
+		# returns a message
+		try:
+			if setting == "currentLimit":
+				amps = max(6, min(32, int(float(self.substitute("{}".format(value)).strip()))))
+				return "current limit {}A {}".format(amps, "sent" if self.gen2ChargerSend(dev, "rpc/Number.Set?id=200&value={}".format(amps), dev.id) else "NOT accepted")
+			if setting in ["start", "stop"]:
+				return "{} charging {}".format(setting, "sent" if self.gen2ChargerSend(dev, "rpc/Boolean.Set?id=200&value={}".format("true" if setting == "start" else "false"), dev.id) else "NOT accepted")
+			if setting not in self._chargerSettings: return "unknown setting {}".format(setting)
+			path, kind = self._chargerSettings[setting]
+			value = self.substitute("{}".format(value)).strip()
+			if kind == "flag":
+				if value.lower() not in ["on", "off", "true", "false", "1", "0", "yes", "no"]: return "value must be on or off"
+				x = value.lower() in ["on", "true", "1", "yes"]
+			elif kind in ["num", "numOrNone"]:
+				if value in ["", "0"] and kind == "numOrNone": x = None # off, no limit
+				else:
+					try:	x = float(value); x = int(x) if x == int(x) else x
+					except:	return "value must be a number{}".format(" or empty (no limit)" if kind == "numOrNone" else "")
+			else:
+				if value == "": return "value is empty"
+				x = value
+			config = x
+			for key in reversed(path): config = {key:config}
+			data, retCode = self.gen2Rpc(self.SHELLY[dev.id]["ipNumber"], "Service.SetConfig", {"id":0, "config":config})
+			if retCode != "0" or (isinstance(data, dict) and "code" in data):
+				msg = "{} = {} NOT accepted: {}".format(setting, x, data if isinstance(data, dict) else retCode[:50])
+				self.indiLOG.log(30, "{}: {}".format(dev.name, msg))
+			else:
+				msg = "{} = {} sent".format(setting, x)
+				self.indiLOG.log(20, "{}: {}".format(dev.name, msg))
+			return msg
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return "error, see log"
+
+	def chargerMulti(self, dev, values):
+		# several at once ("-" = unchanged): settings in one Service.SetConfig, then max current, start / stop last
+		try:
+			msgs = []
+			def get(field): return "{}".format(values.get(field, "-")).strip()
+			config = {}
+			if get("m_autoCharge") in ["on", "off"]:	config["auto_charge"] = get("m_autoCharge") == "on"
+			if get("m_energy") != "-":					config["global_charge_limit"] = int(get("m_energy")) or None # 0 = off
+			if get("m_time") != "-":					config["global_time_limit"]   = int(get("m_time")) or None
+			ab = {}
+			if get("m_balance") in ["on", "off"]:		ab["enable"] = get("m_balance") == "on"
+			if get("m_balanceMode") != "-":				ab["mode"] = get("m_balanceMode")
+			if ab != {}: config["auto_balance"] = ab
+			if config != {}:
+				data, retCode = self.gen2Rpc(self.SHELLY[dev.id]["ipNumber"], "Service.SetConfig", {"id":0, "config":config})
+				if retCode != "0" or (isinstance(data, dict) and "code" in data):
+					msgs.append("settings {} NOT accepted: {}".format(json.dumps(config), data if isinstance(data, dict) else retCode[:50]))
+					self.indiLOG.log(30, "{}: {}".format(dev.name, msgs[-1]))
+				else:
+					msgs.append("settings {} sent".format(json.dumps(config)))
+					self.indiLOG.log(20, "{}: {}".format(dev.name, msgs[-1]))
+			if get("m_amps") != "-":					msgs.append(self.chargerSetOne(dev, "currentLimit", get("m_amps")))
+			if get("m_start") in ["start", "stop"]:	msgs.append(self.chargerSetOne(dev, get("m_start"), ""))
+			return "; ".join(msgs) if msgs != [] else "nothing selected"
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return "error, see log"
+
+	def chargerActionValue(self, values):
+		# energy / time limit come from their menus (0 = off), all others from the value text field
+		setting = values.get("setting", "")
+		if setting == "chargeLimit":	return values.get("valueEnergy", "0")
+		if setting == "timeLimit":		return values.get("valueTime", "0")
+		return values.get("value", "")
+
+	def chargerCommandsCALLBACKaction(self, action):
+		try:
+			dev = indigo.devices[action.deviceId]
+			if dev.deviceTypeId == "shellyevcharger": self.chargerMulti(dev, action.props)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+	def chargerCommandsCALLBACKmenu(self, valuesDict, typeId=""):
+		try:	valuesDict["MSG"] = self.chargerMulti(indigo.devices[int(valuesDict["devId"])], valuesDict)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+			valuesDict["MSG"] = "error, select a charger"
+		return valuesDict
+
+	def chargerSettingCALLBACKaction(self, action):
+		try:
+			dev = indigo.devices[action.deviceId]
+			if dev.deviceTypeId != "shellyevcharger": return
+			if   action.props.get("setting") == "window":	self.chargerSetWindow(dev, action.props)
+			elif action.props.get("setting") == "multi":	self.chargerMulti(dev, action.props)
+			else:										self.chargerSetOne(dev, action.props.get("setting", ""), self.chargerActionValue(action.props))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+	def chargerSettingCALLBACKmenu(self, valuesDict, typeId=""):
+		try:
+			dev = indigo.devices[int(valuesDict["devId"])]
+			if   valuesDict.get("setting") == "window":	valuesDict["MSG"] = self.chargerSetWindow(dev, valuesDict)
+			elif valuesDict.get("setting") == "multi":	valuesDict["MSG"] = self.chargerMulti(dev, valuesDict)
+			else:										valuesDict["MSG"] = self.chargerSetOne(dev, valuesDict.get("setting", ""), self.chargerActionValue(valuesDict))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+			valuesDict["MSG"] = "error, select a charger"
+		return valuesDict
+
+	def chargerPushConfig(self, devId, values):
+		try:
+			if "{}".format(values.get("evc_loaded", False)).lower() != "true":
+				self.indiLOG.log(20, "{}: charger settings were not read when the edit opened, nothing sent".format(indigo.devices[devId].name))
+				return
+			cfg = self.chargerReadConfig(devId)
+			if cfg is None:
+				self.indiLOG.log(30, "{}: charger not reachable, settings not sent".format(indigo.devices[devId].name))
+				return
+			now = self.chargerFieldsFromConfig(cfg)
+			def same(field):
+				a, b = values.get(field), now[field]
+				if isinstance(b, bool): return "{}".format(a).lower() == "{}".format(b).lower()
+				try:	return float(a) == float(b)
+				except:	return "{}".format(a).strip() == "{}".format(b).strip()
+			def num(field):
+				value = "{}".format(values.get(field, "")).strip()
+				if value == "": return None
+				x = float(value)
+				return int(x) if x == int(x) else x
+			def flag(field): return "{}".format(values.get(field, False)).lower() == "true"
+			new = {}
+			if not same("evc_autoCharge"):		new["auto_charge"]			= flag("evc_autoCharge")
+			if not same("evc_insertHandshake"):	new["insert_handshake"]		= flag("evc_insertHandshake")
+			if not same("evc_chargeLimit"):		new["global_charge_limit"]	= num("evc_chargeLimit") or None	# 0 = off
+			if not same("evc_timeLimit"):		new["global_time_limit"]	= num("evc_timeLimit") or None
+			if not same("evc_randomDelay"):		new["randomize_delay"]		= {"enable":flag("evc_randomDelay")}
+			ab = {}
+			for field, key, kind in [("evc_balanceEnable", "enable", "flag"), ("evc_balanceEmIp", "em_ip", "text"), ("evc_balanceMode", "mode", "text"), ("evc_balanceMaxCurrent", "max_current", "num"),
+									("evc_balanceBuffer", "current_buffer", "num"), ("evc_balanceExcludeSelf", "exclude_self_current", "flag"), ("evc_balancePhase", "phase_key", "text0"),
+									("evc_balanceTimeout", "timeout_handle", "text"), ("evc_balancePvOverload", "pv_overload_handle", "text")]:
+				if same(field): continue
+				if   kind == "flag":	ab[key] = flag(field)
+				elif kind == "num":		ab[key] = num(field)
+				else:
+					value = "{}".format(values.get(field, "")).strip()
+					ab[key] = value if value != "" or kind == "text0" else None
+			if ab != {}: new["auto_balance"] = ab
+			name = indigo.devices[devId].name
+			if new == {}:
+				if self.decideMyLog("Actions"): self.indiLOG.log(10, "{}: charger settings unchanged, nothing sent".format(name))
+				return
+			data, retCode = self.gen2Rpc(self.SHELLY[devId]["ipNumber"], "Service.SetConfig", {"id":0, "config":new})
+			if retCode != "0" or (isinstance(data, dict) and "code" in data):
+				self.indiLOG.log(30, "{}: charger settings {} not accepted, answer:{} {}".format(name, json.dumps(new), retCode[:50], data))
+			else:
+				self.indiLOG.log(20, "{}: charger settings sent: {}{}".format(name, json.dumps(new), ", charger asks for a restart" if isinstance(data, dict) and data.get("restart_required") else ""))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def createMissingChildren(self, devId):
+		# child devices with the option on in the parent device edit that do not exist (deleted) are created. external sensors are created when the device reports them
+		try:
+			self.sleep(2) # let indigo finish saving the device
+			dev = indigo.devices[devId]
+			if self.isGen2(devId): # number of children depends on the model
+				status, retCode = self.gen2FetchComponents(self.SHELLY[devId]["ipNumber"])
+				childList = self.gen2ChildList(dev.deviceTypeId, status if retCode == "0" and isinstance(status, dict) else {})
+			else:
+				childList = _emptyProps[dev.deviceTypeId]["childTypes_SplitDevices"]
+			childList = [childType for childType in childList if childType not in _externalSensorDevTypes]
+			if childList == []: return
+			with self.gen2ChildLock:
+				self.createShellyChildDevice(dev, dev.deviceTypeId, self.SHELLY[devId]["MAC"], self.SHELLY[devId]["ipNumber"], dev.name, childList=childList)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def getChildDevicesPadded(self, children, dev):
+		# gen1: devs[n] is channel n. a child that was not created must not shift the following channels: its place is taken by _missingChild
+		devs, devNos = self.getChildDevices(children)
+		try:
+			if devs == []:
+				if any(key.find("childEnable_") == 0 and "{}".format(dev.pluginProps[key]).lower() in ["false", "0", "no"] for key in dev.pluginProps): return [_missingChild], []
+				return devs, devNos
+			if any(childType in _externalSensorDevTypes for childType in children): return devs, devNos
+			padded = []
+			for childDev, childNo in zip(devs, devNos):
+				while len(padded) < int(childNo) - 1: padded.append(_missingChild)
+				padded.append(childDev)
+			return padded, devNos
+		except Exception:
+			return devs, devNos
+
+####-------------------------------------------------------------------------####
+####  menu: overwrite any state or property of a shellyDirect device (like piBeacon)
+####-------------------------------------------------------------------------####
+	def filterAllPluginDevices(self, filter="", valuesDict=None, typeId="", targetId=0):
+		return [("0", "select device")] + sorted([(str(dev.id), dev.name) for dev in indigo.devices.iter(self.pluginId)], key=lambda x: x[1].lower())
+
+	def overwriteStateList(self, filter="", valuesDict=None, typeId="", targetId=0):
+		try:
+			dev = indigo.devices[int((valuesDict or {}).get("devId", "0"))]
+			return [("0", "select state")] + [(state, state) for state in sorted(dev.states, key=str.lower) if not state.endswith(".ui")]
+		except Exception:
+			return [("0", "select device first")]
+
+	def overwritePropList(self, filter="", valuesDict=None, typeId="", targetId=0):
+		try:
+			dev = indigo.devices[int((valuesDict or {}).get("devId", "0"))]
+			return [("0", "select property")] + [(prop, prop) for prop in sorted(dev.pluginProps, key=str.lower)]
+		except Exception:
+			return [("0", "select device first")]
+
+	def overwriteSelectionChanged(self, valuesDict=None, typeId="", devId=0):
+		# device or state / property picked: show the current value
+		try:
+			valuesDict["oldValue"] = ""
+			dev = indigo.devices[int(valuesDict.get("devId", "0"))]
+			if valuesDict.get("stateName", "0") not in ["", "0"] and valuesDict["stateName"] in dev.states:
+				value = dev.states[valuesDict["stateName"]]
+				ui = dev.states.get(valuesDict["stateName"] + ".ui", "")
+				valuesDict["oldValue"] = "{}{}  ({})".format(value, "  ui: {}".format(ui) if ui not in ["", value] else "", type(value).__name__)
+				valuesDict["MSG"] = "enter new value"
+			elif valuesDict.get("propertyName", "0") not in ["", "0"] and valuesDict["propertyName"] in dev.pluginProps:
+				value = dev.pluginProps[valuesDict["propertyName"]]
+				valuesDict["oldValue"] = "{}  ({})".format(value, type(value).__name__)
+				valuesDict["MSG"] = "enter new value"
+			else:
+				valuesDict["MSG"] = "select state" if "stateName" in valuesDict else "select property"
+		except Exception:
+			valuesDict["MSG"] = "select device"
+		return valuesDict
+
+	def overwriteConvert(self, oldValue, newValue):
+		# the new value gets the type of the old one
+		if isinstance(oldValue, bool):	return newValue.strip().lower() in ["t", "true", "1", "on", "yes"]
+		if isinstance(oldValue, int):	return int(float(newValue))
+		if isinstance(oldValue, float):	return float(newValue)
+		return newValue
+
+	def executeOverwriteState(self, valuesDict=None, typeId="", devId=0):
+		try:
+			dev = indigo.devices[int(valuesDict.get("devId", "0"))]
+			stateName = valuesDict.get("stateName", "0")
+			if stateName not in dev.states:
+				valuesDict["MSG"] = "select a state first"
+				return valuesDict
+			oldValue = dev.states[stateName]
+			try:	newValue = self.overwriteConvert(oldValue, valuesDict.get("newValue", ""))
+			except Exception:
+				valuesDict["MSG"] = "ERROR: new value must be a {}".format(type(oldValue).__name__)
+				return valuesDict
+			newValueUi = valuesDict.get("newValueUi", "").strip()
+			if newValueUi != "":	dev.updateStateOnServer(stateName, newValue, uiValue=newValueUi)
+			else:					dev.updateStateOnServer(stateName, newValue)
+			# statistics (min / max, energy today / week ..) continue from the states: re-read them
+			self.MINMAX.pop(dev.id, None)
+			self.ENERGYDAY.pop(dev.id, None)
+			self.indiLOG.log(20, "overwrite state {}[{}]: old:\"{}\", new:\"{}\"{}".format(dev.name, stateName, oldValue, newValue, ", ui:\"{}\"".format(newValueUi) if newValueUi != "" else ""))
+			valuesDict["MSG"] = "state overwritten"
+			valuesDict = self.overwriteSelectionChanged(valuesDict)
+			valuesDict["MSG"] = "{} = {}  overwritten".format(stateName, newValue)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+			valuesDict["MSG"] = "ERROR, see log"
+		return valuesDict
+
+	def executeOverwriteProp(self, valuesDict=None, typeId="", devId=0):
+		try:
+			dev = indigo.devices[int(valuesDict.get("devId", "0"))]
+			propertyName = valuesDict.get("propertyName", "0")
+			props = dev.pluginProps
+			if propertyName not in props:
+				valuesDict["MSG"] = "select a property first"
+				return valuesDict
+			oldValue = props[propertyName]
+			try:	newValue = self.overwriteConvert(oldValue, valuesDict.get("newValue", ""))
+			except Exception:
+				valuesDict["MSG"] = "ERROR: new value must be a {}".format(type(oldValue).__name__)
+				return valuesDict
+			props[propertyName] = newValue
+			dev.replacePluginPropsOnServer(props) # indigo restarts the device, the plugin reads the props again
+			self.indiLOG.log(20, "overwrite property {}[{}]: old:\"{}\", new:\"{}\"".format(dev.name, propertyName, oldValue, newValue))
+			valuesDict = self.overwriteSelectionChanged(valuesDict)
+			valuesDict["MSG"] = "{} = {}  overwritten".format(propertyName, newValue)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+			valuesDict["MSG"] = "ERROR, see log"
+		return valuesDict
+
+####-------------------------------------------------------------------------####
+	def buttonResetEnergyCALLBACK(self, valuesDict, typeId="", devId=0):
+		# button in device edit (only visible after the confirm checkbox is ticked): set energy + returned energy counters on the shelly to 0, all channels
+		try:
+			valuesDict["resetEnergyConfirm"] = False
+			dev = indigo.devices[int(devId)]
+			parentId = int(dev.pluginProps.get("parentIndigoId", 0) or 0) or dev.id
+			threading.Thread(name=u'self.resetEnergy', target=self.resetEnergyThread, args=(parentId,), daemon=True).start()
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return valuesDict
+
+####-------------------------------------------------------------------------####
+	def resetEnergyThread(self, devId):
+		try:
+			dev		 = indigo.devices[devId]
+			ipNumber = self.SHELLY[devId]["ipNumber"]
+			failed	 = []
+			if self.isGen2(devId):
+				status, retCode = self.gen2FetchComponents(ipNumber)
+				comps = sorted(comp for comp in status if comp.split(":")[0] in ["emdata", "em1data"]) if retCode == "0" and isinstance(status, dict) else []
+				if comps == []:
+					self.indiLOG.log(30, "reset energy {}: device not answering or no energy counters found, nothing was reset".format(dev.name))
+					return
+				for comp in comps:
+					ret, retCode = self.gen2Rpc(ipNumber, "EMData.ResetCounters" if comp.split(":")[0] == "emdata" else "EM1Data.ResetCounters", {"id":int(comp.split(":")[1])})
+					if retCode != "0" or (isinstance(ret, dict) and "code" in ret): failed.append("{}: {}".format(comp, ret))
+				with self.gen2CacheLock: # the old totals must not be written again from the websocket / mqtt cache
+					for comp in comps:
+						if isinstance(self.SHELLY[devId].get("gen2Cache"), dict): self.SHELLY[devId]["gen2Cache"].pop(comp, None)
+			else:
+				for channel in range(_gen1EmChannels.get(dev.deviceTypeId, 0)):
+					ret, retCode = self.execShellySend(ipNumber, "emeter/{}?reset_totals=1".format(channel))
+					if retCode != "0": failed.append("channel {}: {}".format(channel, ret))
+			self.energyCounterWasReset(devId)
+			if failed == []:	self.indiLOG.log(20, "reset energy {}: energy and returned energy counters are reset on the shelly".format(dev.name))
+			else:				self.indiLOG.log(30, "reset energy {}: failed for {}".format(dev.name, failed))
+			self.sleep(2)
+			self.addToShellyPollerQueue(devId, "status", calledFrom="resetEnergyThread")
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def energyCounterWasReset(self, devId):
+		# after the reset button: the counters start again from 0. today / week / month .. continue (only increases are added).
+		# a reading w the old total that arrives late (message in transit, cached status) must not be counted as new energy: ignored for 60 secs
+		try:
+			devIds = [devId] + [childId for childType in self.SHELLY[devId].get("children", {}) for childId in self.SHELLY[devId]["children"][childType].values()]
+			for dd in devIds:
+				for key, stats in self.ENERGYDAY.get(dd, {}).items():
+					stats["staleAbove"] = max(stats.get("last", 0.), 1.)
+					stats["staleUntil"] = time.time() + 60
+					for per in stats.get("at0", {}): stats["at0"][per] -= stats["last"] # switchpoints: - what was used so far, like a counter reset
+					stats["at0Changed"] = True
+					stats["last"]		= 0.
+				try:
+					dev = indigo.devices[dd]
+					for key in _energyDayStates:
+						if key+"Reset" in dev.states: dev.updateStateOnServer(key+"Reset", datetime.datetime.now().strftime(_defaultDateStampFormat))
+				except Exception: pass
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
 	def buttonPrintDevPropsStatesCALLBACK(self, valuesDict, typeId="", devId=0):
 		# button in device edit: properties + states of this device to the indigo log
 		try:
@@ -2055,16 +2673,39 @@ class Plugin(indigo.PluginBase):
 
 ####-------------------------------------------------------------------------####
 	def deviceStartComm(self, dev):
+		statsSqlIgnore.applyLater(dev.id)	# statistics states into the SQL logger or not (device edit / plugin config)
+		deviceTags.deviceStart(dev)	# Indigo 2026.1 device tags: the tag of this plugin, color from the plugin config
 		try:
 			if self.decideMyLog("SetupDevices"):
 				self.indiLOG.log(10, "deviceStartComm called for {}; dev={}".format(dev.id, dev.name) )
 
 			if False and dev.id == self.doNotrestartDev: return
+			if dev.deviceTypeId in _noOnOffDevTypes:
+				if "{}".format(dev.pluginProps.get("SupportsOnState", True)).lower() != "false": # existing devices
+					props = dev.pluginProps
+					props["SupportsOnState"] = False
+					dev.replacePluginPropsOnServer(props)
+					dev = indigo.devices[dev.id]
+				expired = "{}".format(dev.states.get("expired", ""))
+				dev.updateStateImageOnServer(indigo.kStateImageSel.EnergyMeterOff if expired.find("-") > -1 and expired.find("no") == -1 else indigo.kStateImageSel.EnergyMeterOn)
+			elif dev.deviceTypeId in _onlineOnOffDevTypes and "{}".format(dev.pluginProps.get("SupportsOnState", True)).lower() == "false": # was switched off for a short time
+				props = dev.pluginProps
+				props["SupportsOnState"] = True
+				dev.replacePluginPropsOnServer(props)
+				dev = indigo.devices[dev.id]
 			dev.stateListOrDisplayStateIdChanged()
 
 			if dev.deviceTypeId == _sumDevType:
 				self.startSumDev(dev)
 				return
+
+			try: # energy switchpoints (At0) and totals right away, not only when the counter changes next (a phase without load keeps its counter)
+				devS = indigo.devices[dev.id]
+				chList = []
+				self.energyDayStats(devS, chList, force=True)
+				if chList != []: self.execUpdateStatesList(devS, chList)
+			except Exception:
+				self.indiLOG.log(40, "", exc_info=True)
 
 			if "brightness" in dev.states:
 				dev.onBrightensToLast = True
@@ -2162,6 +2803,11 @@ class Plugin(indigo.PluginBase):
 
 			if not self.SHELLY[dev.id]["isChild"]: self.startShellyDevicePoller("start", shellySelect=dev.id)
 			if dev.enabled: self.startGen2WsListener(dev.id)
+			# device edit "regular update every": polled at that interval even while websocket / MQTT are connected
+			try:	self.SHELLY[dev.id]["regularUpdateSeconds"] = int(dev.pluginProps.get("regularUpdateSeconds", "0"))
+			except:	self.SHELLY[dev.id]["regularUpdateSeconds"] = 0
+			if dev.enabled and self.gen2HasWebhooks(dev.id): # gen2+ actions (webhooks) on the device, only changed if needed
+				threading.Thread(name=u'self.webhookPush', target=self.gen2PushWebhooksThread, args=(dev.id,), daemon=True).start()
 			#self.indiLOG.log(10, "shelly at startdev  {} ".format(self.SHELLY))
 
 			if "pushIdActive" not in self.SHELLY[dev.id]:
@@ -2170,10 +2816,20 @@ class Plugin(indigo.PluginBase):
 
 
 
+			self.updateIgnoredChildren(dev.id, dev.pluginProps)
 			if self.pluginState == "init":
 				if dev.deviceTypeId == "shellytrv":
 					if dev.pluginProps.get("children","{}") == "{}" or not dev.pluginProps.get("isParent",False):
 						self.createShellyChildDevice(dev, "shellytrv", dev.states["MAC"], dev.pluginProps["ipNumber"], dev.name)
+				if dev.deviceTypeId == "shellyflood": # existing devices: flood = on/off, temperature in a child device
+					if "{}".format(dev.pluginProps.get("SupportsSensorValue", True)).lower() != "false":
+						props = dev.pluginProps
+						props["SupportsSensorValue"] = False
+						props["displaySelect"] = "Flood"
+						dev.replacePluginPropsOnServer(props)
+						dev = indigo.devices[dev.id]
+					if dev.pluginProps.get("children","{}") == "{}":
+						self.createShellyChildDevice(dev, "shellyflood", dev.states["MAC"], dev.pluginProps["ipNumber"], dev.name)
 
 
 		except Exception:
@@ -2281,6 +2937,7 @@ class Plugin(indigo.PluginBase):
 			for cat in _sumCategories:
 				try:	count = int(valuesDict.get(cat + "Count", "0"))
 				except: count = 0
+				used = {}
 				for slot in range(1, count + 1):
 					devField, stateField = "{}Dev{}".format(cat, slot), "{}State{}".format(cat, slot)
 					try:	srcId = int(valuesDict.get(devField, "0") or 0)
@@ -2291,6 +2948,13 @@ class Plugin(indigo.PluginBase):
 						errorDict[devField] = "can not use itself"
 					elif valuesDict.get(stateField, "0") in ["", "0"]:
 						errorDict[stateField] = "select a state"
+					elif (srcId, valuesDict[stateField]) in used:
+						errorDict[devField] = "same device and state as {} {}".format(cat, used[(srcId, valuesDict[stateField])])
+					else:
+						used[(srcId, valuesDict[stateField])] = slot
+				for slot in range(count + 1, _sumSlots + 1): # slots above the count: clear, they are not used
+					valuesDict["{}Dev{}".format(cat, slot)]   = ""
+					valuesDict["{}State{}".format(cat, slot)] = ""
 			if len(errorDict) == 0:
 				loop = self.sumLoopCheck(int(devId), valuesDict)
 				if loop != "":
@@ -2298,7 +2962,7 @@ class Plugin(indigo.PluginBase):
 					errorDict["MSG"] = valuesDict["MSG"]
 					return (False, valuesDict, errorDict)
 			if len(errorDict) > 0:
-				valuesDict["MSG"] = "ERROR: select a state for each source device"
+				valuesDict["MSG"] = "ERROR: select a state for each source device, each device + state only once"
 				errorDict["MSG"] = valuesDict["MSG"]
 				return (False, valuesDict, errorDict)
 			valuesDict["MSG"] = "OK"
@@ -2531,7 +3195,12 @@ class Plugin(indigo.PluginBase):
 				value = self.sumNumber(raw)
 				if value is None:
 					if raw != "" and not sumData["missing"].get(slot, False): # "" = no data yet, eg a lower level sum device not started yet
-						self.indiLOG.log(30, "sum device {}: source {} dev id:{} state:{} not found or not a number, using 0".format(sumDev.name, slot, srcId, state))
+						if srcId not in indigo.devices:
+							self.indiLOG.log(30, "sum device {}: source {} dev id:{} does not exist (deleted?), using 0. select the new device in the sum device edit".format(sumDev.name, slot, srcId))
+						elif raw is None:
+							self.indiLOG.log(30, "sum device {}: source {} dev:{} has no state {}, using 0".format(sumDev.name, slot, indigo.devices[srcId].name, state))
+						else:
+							self.indiLOG.log(30, "sum device {}: source {} dev:{} state:{} = >{}< is not a number, using 0".format(sumDev.name, slot, indigo.devices[srcId].name, state, raw))
 						sumData["missing"][slot] = True
 					value = 0.
 				else:
@@ -2667,6 +3336,16 @@ class Plugin(indigo.PluginBase):
 		try:
 			theDictList =  super(Plugin, self).getDeviceConfigUiValues(pluginProps, typeId, devId)
 			if typeId == _sumDevType: return theDictList
+			if typeId in _resetEnergyDevTypes: theDictList[0]["resetEnergyConfirm"] = False
+			if typeId == "shellyevcharger": self.chargerConfigToFields(theDictList[0], devId)
+			# daily statistics: old checkbox values (true / false) --> menu default / on / off
+			for field in list(theDictList[0].keys()):
+				for suffix, typeKey in [("_EnableMinMax", None), ("_EnableToday", "energyToday"), ("_Enable15Min", "energy15")]:
+					if not field.endswith(suffix): continue
+					value = "{}".format(theDictList[0][field]).lower()
+					if value not in ["true", "false"]: continue
+					initial = dict(_statsTypes).get(typeKey or field[:-len(suffix)], False)
+					theDictList[0][field] = "default" if (value == "true") == initial else ("on" if value == "true" else "off")
 			if devId not in self.SHELLY:
 				self.indiLOG.log(30, "the shelly device is new, recommended to use menu / scan to create new shelly devices !!")
 				theDictList[0]["MSG"] = "use menu/scan to create new shelly devices"
@@ -2699,6 +3378,18 @@ class Plugin(indigo.PluginBase):
 		errorDict = indigo.Dict()
 		valuesDict["MSG"] = "OK"
 		if typeId == _sumDevType: return self.validateSumDev(valuesDict, devId)
+		if "regularUpdateSeconds" in valuesDict and "expirationSeconds" in valuesDict: # expiration must be longer than the regular update
+			try:
+				regular = int(valuesDict["regularUpdateSeconds"])
+				if regular > 0 and int(valuesDict["expirationSeconds"]) < 2 * regular:
+					valuesDict["expirationSeconds"] = str(next((x for x in [180, 600, 1800, 3600, 50400] if x >= 2 * regular), 50400))
+			except: pass
+		if typeId == "shellyevcharger":
+			if not self.chargerValidate(valuesDict, errorDict): return (False, valuesDict, errorDict)
+			for field in ["evc_windowStart", "evc_windowStop"]:
+				if self.hhmm(valuesDict.get(field, "")) is None and "{}".format(valuesDict.get("evc_windowEnable", False)).lower() == "true":
+					errorDict[field] = "24 hour time hh:mm, eg 07:00 or 22:30"
+					return (False, valuesDict, errorDict)
 		if typeId == "shellydw" and "displaySelect" in valuesDict: # either open/closed (on/off only) or a number (lux / tilt) as device value
 			valuesDict["SupportsSensorValue"] = valuesDict["displaySelect"] != "onOff"
 		try:
@@ -2856,7 +3547,7 @@ class Plugin(indigo.PluginBase):
 				self.SHELLY[devId]["lastSuccessfullConfigPush"] = {"started":-10,"finished":-10}
 				self.pushRequest = time.time()
 
-
+			self.updateIgnoredChildren(devId, valuesDict) # child devices on / off from the parent device edit
 
 		except Exception as e:
 			self.indiLOG.log(40, "", exc_info=True)
@@ -2991,6 +3682,10 @@ class Plugin(indigo.PluginBase):
 			self.checkForExpiredDevices(now)
 
 			self.sumDevPeriodic()
+
+			self.energyIntervalPeriodic()
+
+			self.chargerWindowPeriodic(now)
 
 			self.checkIfHTTPListernProcessRunsOk()
 
@@ -3139,6 +3834,7 @@ class Plugin(indigo.PluginBase):
 						delShelly.append(devId)
 						continue
 					if "expired" not in dev.states: continue
+					if devId in self.ignoredChildren: continue
 					if time.time() - self.startTime > 300: # no expiration in first 5 minutes after start, give it time to receive messages
 						props = dev.pluginProps
 						if time.time() - self.SHELLY[devId]["lastMessageFromDevice"] > float(self.SHELLY[devId]["expirationSeconds"]):
@@ -3149,7 +3845,11 @@ class Plugin(indigo.PluginBase):
 										continue
 
 									self.indiLOG.log(10, "setting dev:{} to expired; minutes since last contact:{:.0f};  expiration Setting:{:.0f}[Min]".format(dev.name, (time.time() - self.SHELLY[devId]["lastMessageFromDevice"])/60, self.SHELLY[devId]["expirationSeconds"]/60))
-									dev.updateStateImageOnServer(indigo.kStateImageSel.SensorOff)
+									if dev.deviceTypeId in _onlineOnOffDevTypes and "onOffState" in dev.states:
+										dev.updateStateOnServer("onOffState", False)
+										dev.updateStateImageOnServer(indigo.kStateImageSel.PowerOff)
+									else:
+										dev.updateStateImageOnServer(indigo.kStateImageSel.EnergyMeterOff if dev.deviceTypeId in _noOnOffDevTypes else indigo.kStateImageSel.SensorOff)
 									dev.updateStateOnServer("expired", now.strftime(_defaultDateStampFormat))
 							except Exception:
 								self.indiLOG.log(40, "", exc_info=True)
@@ -3494,7 +4194,7 @@ class Plugin(indigo.PluginBase):
 				extDevType = extDeviceTypeDevType[nn]
 				toBeCreated[extDevType] = copy.copy(extDeviceTypeData[nn])
 				for devNo  in extDeviceTypeData[nn]:
-					if extDevType in children and devNo in children[extDevType]:
+					if (extDevType in children and devNo in children[extDevType]) or not self.childWanted(parentDev.pluginProps, extDevType, devNo):
 						del toBeCreated[extDevType][devNo]
 				if toBeCreated[extDevType] == {}: del toBeCreated[extDevType]
 
@@ -3593,6 +4293,8 @@ class Plugin(indigo.PluginBase):
 							self.indiLOG.log(20, "ip# {} gen2 device {} Shelly.GetStatus answered: {} {}, trying Shelly.GetComponents".format(ipNumber, data["id"], gen2Status.get("code",""), gen2Status.get("message","")))
 						gen2Status, retCode = self.gen2FetchComponents(ipNumber)
 						if retCode != "0" or not isinstance(gen2Status, dict) or "message" in gen2Status: gen2Status = {}
+					if "charger" in "{}".format(data.get("app", "")).lower() or useDevType in _gen2EvChargerIds:
+						useDevType = "shellyevcharger" # its parts are virtual components, Shelly.GetStatus only shows service:0
 					if useDevType not in _emptyProps or _emptyProps[useDevType].get("gen", 1) < 2:
 						useDevType = self.gen2TypeFromStatus(gen2Status)
 					if useDevType == "":
@@ -3653,6 +4355,8 @@ class Plugin(indigo.PluginBase):
 				self.indiLOG.log(20, "created new device: {}, type:{}, ip#:{}".format(devParent.name, useDevType, ipNumber))
 				devId = devParent.id
 				self.autoPushMqtt(devId)
+				if self.gen2HasWebhooks(devId):
+					threading.Thread(name=u'self.webhookPush', target=self.gen2PushWebhooksThread, args=(devId,), daemon=True).start()
 
 			except Exception:
 				self.indiLOG.log(40, "", exc_info=True)
@@ -3676,8 +4380,14 @@ class Plugin(indigo.PluginBase):
 			devNo = 0
 			children = self.SHELLY[devParent.id]["children"]
 			if childList is None: childList = _emptyProps[useDevType]["childTypes_SplitDevices"]
+			typeNo = {}
+			created = 0
 			for childType in childList:
 				devNo += 1
+				typeNo[childType] = typeNo.get(childType, 0) + 1
+				if not self.childWanted(devParent.pluginProps, childType, typeNo[childType]): continue # option in the parent device edit
+				if str(typeNo[childType]) in children.get(childType, {}): continue # already exists
+				created += 1
 				props = self.initDevProps(childType, MAC, ipNumber)
 				description = "Hosted by {}".format(devParent.id)
 				props["isChild"] = True
@@ -3703,11 +4413,9 @@ class Plugin(indigo.PluginBase):
 				self.indiLOG.log(20, "created new device: {}, type:{}, ip#:{}".format(devChild.name, childType, ipNumber))
 
 				# finish parent setup
-				nextNo = 0
 				if childType not in children: children[childType] ={}
-				for dd in children[childType]:
-					nextNo = max( nextNo, int(dd) )
-				children[childType][str(nextNo+1)] = devChild.id
+				children[childType][str(typeNo[childType])] = devChild.id
+			if created == 0: return
 			parentProps = devParent.pluginProps
 			parentProps["isParent"] = True
 			parentProps["children"] = json.dumps(children)
@@ -3789,6 +4497,10 @@ class Plugin(indigo.PluginBase):
 				children = {}
 
 			if self.isGen2(dev.id):
+				if page == "httpAction":
+					self.gen2HttpAction(dev, data)
+					self.executeUpdateStatesDict()
+					return
 				self.fillGen2Status(data, dev, page)
 				self.executeUpdateStatesDict()
 				return
@@ -3830,7 +4542,7 @@ class Plugin(indigo.PluginBase):
 			self.executeUpdateStatesDict()
 
 			# now for devices with children
-			devs, devNos = self.getChildDevices(children)
+			devs, devNos = self.getChildDevicesPadded(children, dev)
 
 			if len(devs) ==0: devs = [dev, dev]
 			else:
@@ -3856,6 +4568,7 @@ class Plugin(indigo.PluginBase):
 
 			for devNo in range(len(devs)):
 				devX  = devs[devNo]
+				if devX.id == 0: continue # child not created, option in the parent device edit
 
 				if self.fillbasicProps(data, devX, devNo):
 					devX = indigo.devices[devX.id]
@@ -3893,7 +4606,7 @@ class Plugin(indigo.PluginBase):
 			if dev.deviceTypeId.split("-")[0] not in _definedShellyDeviceswAction: return
 
 			children = self.SHELLY[dev.id]["children"]
-			devs, devNos = self.getChildDevices(children)
+			devs, devNos = self.getChildDevicesPadded(children, dev)
 			devs = [dev] + devs # indexes start w 1 for input ....
 			if self.decideMyLog("HTTPlistener"):self.indiLOG.log(10, "doHTTPactionData  .. len(devs):{}, devNos:{}, children:{}".format(len(devs), devNos, children) )
 
@@ -3981,6 +4694,11 @@ class Plugin(indigo.PluginBase):
 			if deviceTypeId == "shellyflood":
 				# data:= {'path': >>> '/data?temp=32.62&flood=1&batV=2.83'}<<<
 				for trigger in TRIGGERS:
+					if trigger[0] == "Temperature" and len(devs) > 1 and devs[1].id != 0: # goes to the child dev. the sensor sleeps most of the time, a status poll after the report often gets no answer
+						self.SHELLY[devs[1].id]["tempUnits"] = self.SHELLY[dev.id].get("tempUnits", "C")
+						self.fillbasicProps({}, devs[1], 1)
+						self.fillSensor(devs[1], {"Temperature": trigger[1]}, "Temperature", "Temperature")
+
 					if trigger[0] == "flood":
 						if trigger[1] == "1" and dev.states["Flood"] != "FLOOD":
 							self.addToStatesUpdateDict(devID, "Flood", "FLOOD" )
@@ -4146,9 +4864,14 @@ class Plugin(indigo.PluginBase):
 			if dev.deviceTypeId not in _externalSensorDevTypes: #this info is handled in fillExternalSensors
 				self.SHELLY[dev.id]["lastMessageFromDevice"]  = time.time()
 				if True:															self.addToStatesUpdateDict(str(dev.id),"lastMessageFromDevice", 	datetime.datetime.now().strftime(_defaultDateStampFormat))
+				if dev.deviceTypeId in _onlineOnOffDevTypes and dev.states.get("onOffState", True) is not True:
+					self.addToStatesUpdateDict(devID, "onOffState", True)
+					dev.updateStateImageOnServer(indigo.kStateImageSel.PowerOn)
 				if "expired" 	 in dev.states:
 					if dev.states["expired"].find("-") == -1: 						self.addToStatesUpdateDict(devID, "expired", 						"no" )
-					elif dev.states["expired"].find("no") == -1: 					self.addToStatesUpdateDict(devID, "expired", 						"no, last expired: {}".format(dev.states["expired"]) )
+					elif dev.states["expired"].find("no") == -1:
+						self.addToStatesUpdateDict(devID, "expired", "no, last expired: {}".format(dev.states["expired"]) )
+						if dev.deviceTypeId in _noOnOffDevTypes: dev.updateStateImageOnServer(indigo.kStateImageSel.EnergyMeterOn)
 
 			if "bat"         in data:
 				if "value"   in data["bat"] and "batteryLevel" in dev.states: 		self.addToStatesUpdateDict(devID, "batteryLevel", 					data["bat"]["value"])
@@ -4634,7 +5357,8 @@ class Plugin(indigo.PluginBase):
 		devNos =[]
 		try:
 			for deviceTypeId in children:
-				for childDevNo in children[deviceTypeId]:
+				# sort by child number: the stored dict order is not always 1,2,3 (eg em3 phases got mixed up)
+				for childDevNo in sorted(children[deviceTypeId], key=lambda x: int(x) if str(x).isdigit() else 999):
 					if childDevNo != "":
 						devID = children[deviceTypeId][childDevNo]
 						childDev = indigo.devices[devID]
@@ -4856,10 +5580,10 @@ class Plugin(indigo.PluginBase):
 				if "total" 	in emeter and "energy" 			in devs[devNo].states:	self.addToStatesUpdateDict(devs[devNo].id, "energy", 		 round(emeter["total"],self.energyDigits), 		uiValue="{:.{}f}[Wmin]".format(emeter["total"],self.energyDigits), 				decimalPlaces=self.energyDigits)
 				if "total_returned" in emeter and "energyReturned" in devs[devNo].states:
 																					self.addToStatesUpdateDict(devs[devNo].id, "energyReturned", round(emeter["total_returned"],self.energyDigits), uiValue="{:.{}f}[Wmin]".format(emeter["total_returned"],self.energyDigits),	decimalPlaces=self.energyDigits)
-				if emeter["is_valid"] and emeter["power"] != 0:
+				if emeter["is_valid"] and emeter["power"] != 0 and "onOffState" in devs[devNo].states:
 																					self.addToStatesUpdateDict(devs[devNo].id, "onOffState", True)
 																					devs[devNo].updateStateImageOnServer(indigo.kStateImageSel.PowerOn)
-				if not emeter["is_valid"] or emeter["power"] == 0:
+				if (not emeter["is_valid"] or emeter["power"] == 0) and "onOffState" in devs[devNo].states:
 																					self.addToStatesUpdateDict(devs[devNo].id, "onOffState", False)
 																					devs[devNo].updateStateImageOnServer(indigo.kStateImageSel.PowerOff)
 				devNo += 1
@@ -5037,9 +5761,259 @@ class Plugin(indigo.PluginBase):
 
 
 ####----------------------sensor min / max / average, today and yesterday -----------------------------------####
+	def readStatsDefaults(self, prefs):
+		# plugin config: daily statistics on / off per type for devices set to "default"
+		out = {}
+		for key, initial in _statsTypes:
+			out[key] = "{}".format(prefs.get("statsDefault_" + key, initial)).lower() in ["true", "1", "yes", "on"]
+		return out
+
+	def statsChoice(self, dev, field, typeKey):
+		# device edit menu: "default" (plugin config) / "on" / "off"
+		# old checkbox values (true / false): the same as the old default of that type = "default", otherwise an explicit on / off
+		value = "{}".format(dev.pluginProps.get(field, "default")).lower()
+		if value in ["true", "false"]:
+			value = "default" if (value == "true") == dict(_statsTypes).get(typeKey, False) else ("on" if value == "true" else "off")
+		if value == "on":									return True
+		if value in ["off", "0", "no"]:						return False
+		return getattr(self, "statsDefault", {}).get(typeKey, dict(_statsTypes).get(typeKey, False))
+
 	def minMaxEnabled(self, dev, key):
-		# device edit checkbox "<state>_EnableMinMax", default on
-		return "{}".format(dev.pluginProps.get(key + "_EnableMinMax", True)).lower() not in ["false", "0", "no"]
+		# sum device: checkbox "<kind>_EnableMinMax", default on. other devices: menu default / on / off
+		if dev.deviceTypeId == _sumDevType:
+			return "{}".format(dev.pluginProps.get(key + "_EnableMinMax", True)).lower() not in ["false", "0", "no"]
+		return self.statsChoice(dev, key + "_EnableMinMax", key)
+
+####-------------------------------------------------------------------------####
+	def energyDayEnabled(self, dev, key):
+		# device edit menu "<state>_EnableToday": default (plugin config) / on / off
+		return self.statsChoice(dev, key + "_EnableToday", "energyToday")
+
+	def energyHistoryEnabled(self, dev, key):
+		# device edit menu "<state>_EnableHistory": default (plugin config) / on / off
+		return self.statsChoice(dev, key + "_EnableHistory", "energyHistory")
+
+	def energy15Enabled(self, dev, key):
+		# device edit menu "<state>_Enable15Min": default (plugin config) / on / off
+		return self.statsChoice(dev, key + "_Enable15Min", "energy15")
+
+####-------------------------------------------------------------------------####
+	def energyDayStats(self, dev, chList, now=None, force=False):
+		# energy counters (energy, energyReturned), like homematic: switchpoints <state>At0 = counter value at the start of day / week / month / year (json state, can be edited)
+		# <state>Today = counter - At0.day, ThisWeek = counter - At0.week .. at midnight: Today --> Yesterday --> Day_2 .. Day_6, at the change of week / month / year This.. --> Last..
+		# counter goes down (reset): each switchpoint := - what was used so far in that period, the totals continue; <state>Reset = date of the reset
+		# <state>TodayDate = the day of <state>Today (for restarts)
+		try:
+			if now is None: now = time.time()
+			nowDT		= datetime.datetime.fromtimestamp(now)
+			today		= nowDT.strftime("%Y-%m-%d")
+			inList		= {c["key"]:c for c in chList}
+			devStats	= self.ENERGYDAY.setdefault(dev.id, {})
+			dec			= int(getattr(self, "energyDigits", 1))
+			def num(state):
+				try:	return float(dev.states.get(state, 0) or 0)
+				except:	return 0.
+			def put(state, value, uiValue=None):
+				chList[:] = [cc for cc in chList if cc["key"] != state]
+				if uiValue is None:	chList.append({"key":state, "value":value})
+				else:				chList.append({"key":state, "value":value, "decimalPlaces":dec, "uiValue":uiValue})
+			for key in _energyDayStates:
+				if key not in dev.states or (key+"Today" not in dev.states and key+"Last15Min" not in dev.states): continue
+				hasHist = key+"ThisWeek" in dev.states and self.energyHistoryEnabled(dev, key)
+				hasDay  = key+"Today" in dev.states and key+"At0" in dev.states and (hasHist or self.energyDayEnabled(dev, key))
+				has15   = key+"Last15Min" in dev.states and self.energy15Enabled(dev, key)
+				if not hasDay and not has15: continue
+				if key in inList:	raw, uiRaw = inList[key]["value"], inList[key].get("uiValue", "")
+				elif force:			raw, uiRaw = dev.states[key], dev.states.get(key+".ui", "")
+				else:				continue
+				if isinstance(raw, bool) or raw in ["", None]: continue
+				try:	value = float(raw)
+				except:	continue
+				unit = re.sub(r"^\s*[-+0-9.,]*\s*", "", "{}".format(uiRaw)) # "12.5[Wh]" --> "[Wh]"
+				def ui(v): return "{:.{}f}{}".format(v, dec, unit)
+
+				value15 = value
+				stats = devStats.get(key)
+				if stats is None: # first value after start: continue from the states
+					prevDate = "{}".format(dev.states.get(key+"TodayDate", ""))
+					try:	last = float(dev.states[key]) if prevDate != "" else value # first time ever: only the reference, nothing counted
+					except:	last = value
+					at0 = None
+					try:
+						at0 = json.loads(dev.states.get(key+"At0", "") or "")
+						at0 = {per:float(at0[per]) for per in _energyAt0Keys}
+					except Exception:
+						at0 = None
+					if at0 is None: # no or bad switchpoints (older version, edited wrong): from the totals so far
+						at0 = {"day":last - num(key+"Today")} if prevDate != "" else {"day":last}
+						for per in _energyPeriods: at0[per.lower()] = (last - num(key+"This"+per)) if prevDate != "" and key+"This"+per in dev.states else at0["day"]
+						stats = {"at0Changed":True}
+					else:
+						stats = {"at0Changed":False}
+					stats.update({"day":prevDate if prevDate != "" else today, "last":last, "at0":at0, "lastTime":now, "iv":int(now // _energyInterval), "ivSum":0.,
+							"days":[num(key+suf) for suf in _energyDaysBack]})
+					value15 = None # first value after start: what came in while the plugin was off is not put into one quarter hour
+					devStats[key] = stats
+
+				if stats["day"] != today: # new day (also after the plugin was off over midnight)
+					self.energyRollDays(key, stats, stats["day"], today, chList, dec, ui, hasDay, hasHist)
+					stats["day"] = today
+
+				if now < stats.get("staleUntil", 0) and value >= stats.get("staleAbove", float("inf")): continue # old total after the reset button
+				if value < stats["last"]: # counter was reset: the switchpoints go below 0 by what was used so far, the totals continue from the new counter
+					for per in stats["at0"]: stats["at0"][per] -= stats["last"]
+					stats["at0Changed"] = True
+					if hasDay and key+"Reset" in dev.states: put(key+"Reset", nowDT.strftime(_defaultDateStampFormat))
+					delta = value
+				else:
+					delta = value - stats["last"]
+				stats["last"] = value
+				if has15: self.energyIntervalStats(dev, key, stats, delta if value15 is not None else 0., now, chList, dec, ui)
+				if not hasDay: continue
+				if stats.get("at0Changed"):
+					put(key+"At0", json.dumps({per:round(stats["at0"][per], 3) for per in _energyAt0Keys}))
+					stats["at0Changed"] = False
+				val = round(value - stats["at0"]["day"], dec)
+				if dev.states[key+"Today"] != val or dev.states[key+"TodayDate"] != today:	put(key+"Today", val, ui(val))
+				if dev.states[key+"TodayDate"] != today:									put(key+"TodayDate", today)
+				if hasHist:
+					for per in _energyPeriods:
+						val = round(value - stats["at0"][per.lower()], dec)
+						if dev.states.get(key+"This"+per) != val: put(key+"This"+per, val, ui(val))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def energyRollDays(self, key, stats, oldDate, today, chList, dec, ui, hasDay, hasHist):
+		# a new day: today --> yesterday --> day_2 .. day_6 (also over several days when the plugin was off). switchpoint of the day (and week / month / year if changed) := last counter value
+		try:
+			dOld = datetime.datetime.strptime(oldDate, "%Y-%m-%d").date()
+			dNew = datetime.datetime.strptime(today, "%Y-%m-%d").date()
+		except Exception:
+			stats["at0"]["day"] = stats["last"]
+			stats["at0Changed"] = True
+			return
+		gap = (dNew - dOld).days
+		if gap <= 0: return
+		def put(state, v):
+			chList[:] = [cc for cc in chList if cc["key"] != state]
+			chList.append({"key":state, "value":round(v, dec), "decimalPlaces":dec, "uiValue":ui(v)})
+		last = stats["last"]
+		back = [last - stats["at0"]["day"]] + stats["days"] # back[i] = used i days before oldDate
+		stats["days"] = [back[j - gap] if 0 <= j - gap < len(back) else 0. for j in range(1, len(_energyDaysBack) + 1)]
+		for nn, suf in enumerate(_energyDaysBack):
+			if (suf == "Yesterday" and hasDay) or (suf != "Yesterday" and hasHist): put(key+suf, stats["days"][nn])
+		stats["at0"]["day"] = last
+		def periodId(d, per):
+			if per == "Week":	return tuple(d.isocalendar()[:2])
+			if per == "Month":	return (d.year, d.month)
+			return d.year
+		def periodStart(d, per):
+			if per == "Week":	return d - datetime.timedelta(days=d.weekday())
+			if per == "Month":	return d.replace(day=1)
+			return d.replace(month=1, day=1)
+		for per in _energyPeriods:
+			if periodId(dOld, per) == periodId(dNew, per): continue
+			if hasHist: put(key+"Last"+per, (last - stats["at0"][per.lower()]) if periodId(dOld, per) == periodId(periodStart(dNew, per) - datetime.timedelta(days=1), per) else 0.)
+			stats["at0"][per.lower()] = last
+		stats["at0Changed"] = True
+		return
+
+####-------------------------------------------------------------------------####
+	def energyIntervalPeriodic(self):
+		# called every minute: close a finished quarter hour also when no new counter value came (device sends nothing while nothing is used)
+		try:
+			nowIv = int((time.time() - 90) // _energyInterval) # wait 90 secs after the end of the quarter hour: the last value of the device (sent every minute) still goes into it
+			for devId in list(self.ENERGYDAY):
+				if not any(stats.get("iv", nowIv) < nowIv for stats in self.ENERGYDAY[devId].values()): continue
+				if devId not in indigo.devices or devId in self.ignoredChildren: del self.ENERGYDAY[devId]; continue
+				dev = indigo.devices[devId]
+				chList = []
+				self.energyDayStats(dev, chList, force=True)
+				if chList != []: self.execUpdateStatesList(dev, chList)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def energyIntervalStats(self, dev, key, stats, delta, now, chList, dec, ui):
+		# energy per quarter hour (:00 :15 :30 :45): the increase since the last value is split by time over the quarter hours it spans
+		# a finished quarter hour --> <key>Last15Min (for sql logging / plots, eg electricity cost)
+		def close(iv, amount):
+			chList[:] = [cc for cc in chList if cc["key"] != key+"Last15Min"] # one entry, the newer quarter hour wins
+			chList.append({"key":key+"Last15Min", "value":round(amount, dec), "decimalPlaces":dec, "uiValue":ui(amount)})
+		try:
+			nowIv = int(now // _energyInterval)
+			t0, span = stats["lastTime"], max(0., now - stats["lastTime"])
+			if nowIv - stats["iv"] > 4 * 24: # plugin / device was off for more than a day: restart the quarter hours
+				stats["iv"], stats["ivSum"], t0, span = nowIv, 0., now, 0.
+			rest = delta
+			while stats["iv"] < nowIv:
+				end  = (stats["iv"] + 1) * _energyInterval
+				part = delta * (end - t0) / span if span > 0 and end > t0 else 0.
+				part = min(max(part, 0.), rest)
+				stats["ivSum"] += part
+				rest -= part
+				close(stats["iv"], stats["ivSum"])
+				stats["iv"] += 1
+				stats["ivSum"] = 0.
+				t0 = max(t0, end)
+			stats["ivSum"] += rest
+			stats["lastTime"] = now
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def minMaxTypeStates(self, typeId):
+		# states of a device type (from Devices.xml) that can have daily statistics
+		try:
+			if not hasattr(self, "minMaxTypeKeys"):
+				self.minMaxTypeKeys = {}
+				root = ElementTree.parse(os.path.join(self.pathToPlugin, "Devices.xml")).getroot()
+				for devType in root.iter("Device"):
+					states = set(st.get("id") for st in devType.iter("State"))
+					self.minMaxTypeKeys[devType.get("id")] = [key for key in _GlobalConst_fillMinMaxStates if key in states]
+					self.minMaxTypeKeys[devType.get("id")+"#energy"] = [key for key in _energyDayStates if key in states]
+			return self.minMaxTypeKeys.get(typeId, [])
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return []
+
+####-------------------------------------------------------------------------####
+	def getDeviceConfigUiXml(self, typeId, devId):
+		# device edit: a checkbox "<state>: daily min / max / ave" for each state of the device type that can have statistics (temperature, power, current ..)
+		# if not already in Devices.xml. placed before the print props button
+		xmlIn = indigo.PluginBase.getDeviceConfigUiXml(self, typeId, devId)
+		try:
+			# indigo 2026 gives bytes (ElementTree.tostring w encoding UTF-8): work on text, return the same type
+			isBytes = isinstance(xmlIn, bytes)
+			xml = xmlIn.decode("utf-8") if isBytes else xmlIn
+			if not xml or "</ConfigUI>" not in xml or typeId == _sumDevType: return xmlIn
+			fields = ""
+			def menu(fieldId, label, typeKey):
+				if 'id="{}"'.format(fieldId) in xml: return ""
+				default = "on" if getattr(self, "statsDefault", {}).get(typeKey, False) else "off"
+				return ('<Field id="{}" type="menu" defaultValue="default"><Label>{}:</Label><List>'.format(fieldId, label) +
+						'<Option value="default">default (plugin config: {})</Option><Option value="on">on</Option><Option value="off">off</Option></List></Field>'.format(default))
+			for key in self.minMaxTypeStates(typeId):
+				fields += menu(key + "_EnableMinMax", "{}: daily min / max / ave".format(_minMaxLabels.get(key, key)), key)
+			for key in self.minMaxTypeStates(typeId + "#energy"):
+				fields += menu(key + "_EnableToday", "{}: used today / yesterday".format(_energyDayStates[key]), "energyToday")
+			for key in self.minMaxTypeStates(typeId + "#energy"):
+				fields += menu(key + "_EnableHistory", "{}: day-2 .. day-6, week, month, year".format(_energyDayStates[key]), "energyHistory")
+			for key in self.minMaxTypeStates(typeId + "#energy"):
+				fields += menu(key + "_Enable15Min", "{}: used per 15 min".format(_energyDayStates[key]), "energy15")
+			if self.decideMyLog("SetupDevices"): self.indiLOG.log(10, "getDeviceConfigUiXml typeId:{}, xml {}, statistics fields added:{}".format(typeId, "bytes" if isBytes else "text", re.findall(r'<Field id="(\w+_Enable\w+)"', fields)))
+			if fields == "": return xmlIn
+			fields = '<Field id="sepMinMax" type="separator"/><Field id="minMaxLabel" type="label" fontColor="green"><Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label></Field>' + fields
+			if '<Field id="sepPrintPropsStates"' in xml:	xml = xml.replace('<Field id="sepPrintPropsStates"', fields + '<Field id="sepPrintPropsStates"', 1)
+			else:											xml = xml.replace("</ConfigUI>", fields + "</ConfigUI>", 1)
+			return xml.encode("utf-8") if isBytes else xml
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return xmlIn
 
 ####-------------------------------------------------------------------------####
 	def getDeviceStateList(self, dev):
@@ -5050,11 +6024,21 @@ class Plugin(indigo.PluginBase):
 			if stateList is None: return stateList
 			if dev.deviceTypeId == _sumDevType: return self.sumDeviceStateList(dev, stateList)
 			have = set(st.get("Key", "") for st in stateList)
+			for key in _energyDayStates:
+				if key not in have: continue
+				hist = self.energyHistoryEnabled(dev, key)
+				sufs = (_energyDaySuffixes if self.energyDayEnabled(dev, key) or hist else []) + (_energyHistSuffixes if hist else []) + (_energy15Suffixes if self.energy15Enabled(dev, key) else [])
+				for suf in sufs:
+					sid = key + suf
+					if sid in have: continue
+					if suf in _energyStringSuffixes:	stateList.append(self.getDeviceStateDictForStringType(sid, sid, sid))
+					else:						stateList.append(self.getDeviceStateDictForNumberType(sid, sid, sid))
 			for key in _GlobalConst_fillMinMaxStates:
 				if key not in have or not self.minMaxEnabled(dev, key): continue
 				for suf in _minMaxSuffixes:
 					sid = key + suf
 					if sid in have: continue
+					if key in _minMaxNoMin and suf.startswith("Min"): continue
 					if suf.endswith("At"):	stateList.append(self.getDeviceStateDictForStringType(sid, sid, sid))
 					else:					stateList.append(self.getDeviceStateDictForNumberType(sid, sid, sid))
 		except Exception:
@@ -5067,9 +6051,10 @@ class Plugin(indigo.PluginBase):
 		try:
 			now = time.time()
 			for dev in indigo.devices.iter(self.pluginId):
-				if not dev.enabled or dev.deviceTypeId == _sumDevType: continue
+				if not dev.enabled or dev.deviceTypeId == _sumDevType or dev.id in self.ignoredChildren: continue
 				chList = []
 				self.minMaxStats(dev, chList, now=now, force=True)
+				self.energyDayStats(dev, chList, now=now, force=True)
 				if chList != []: self.execUpdateStatesList(dev, chList)
 		except Exception:
 			self.indiLOG.log(40, "", exc_info=True)
@@ -5093,6 +6078,7 @@ class Plugin(indigo.PluginBase):
 			devStats = self.MINMAX.setdefault(dev.id, {})
 			for key, dec in _GlobalConst_fillMinMaxStates.items():
 				if key not in dev.states or key+"AveToday" not in dev.states or not self.minMaxEnabled(dev, key): continue
+				if isinstance(dec, str): dec = int(getattr(self, dec, 1)) # eg powerDigits from plugin config
 				if key in inList:	raw, uiRaw = inList[key]["value"], inList[key].get("uiValue", "")
 				elif force:			raw, uiRaw = dev.states[key], dev.states.get(key+".ui", "")
 				else:				continue
@@ -5106,11 +6092,11 @@ class Plugin(indigo.PluginBase):
 				if stats is None: # first value after start: continue today's values from the states
 					stats = {"day":today, "min":value, "minAt":nowStr, "max":value, "maxAt":nowStr, "integral":0., "seconds":0., "lastValue":value, "lastTime":now}
 					try:
-						if "{}".format(dev.states[key+"MinTodayAt"])[:10] == today:
+						if "{}".format(dev.states[key+"MaxTodayAt"])[:10] == today:
 							seconds = max(0., now - midnight)
-							stats.update({"min":float(dev.states[key+"MinToday"]), "minAt":dev.states[key+"MinTodayAt"],
-										"max":float(dev.states[key+"MaxToday"]), "maxAt":dev.states[key+"MaxTodayAt"],
+							stats.update({"max":float(dev.states[key+"MaxToday"]), "maxAt":dev.states[key+"MaxTodayAt"],
 										"integral":float(dev.states[key+"AveToday"]) * seconds, "seconds":seconds})
+							if key+"MinToday" in dev.states: stats.update({"min":float(dev.states[key+"MinToday"]), "minAt":dev.states[key+"MinTodayAt"]}) # not for power
 					except Exception:
 						pass
 					devStats[key] = stats
@@ -5122,9 +6108,9 @@ class Plugin(indigo.PluginBase):
 					stats["seconds"]  += dt
 					ave = stats["integral"] / stats["seconds"] if stats["seconds"] > 0 else stats["lastValue"]
 					for suf, val in [("MinYesterday", stats["min"]), ("MaxYesterday", stats["max"]), ("AveYesterday", ave)]:
-						chList.append({"key":key+suf, "value":round(val, dec), "decimalPlaces":dec, "uiValue":ui(val)})
-					chList.append({"key":key+"MinYesterdayAt", "value":stats["minAt"]})
-					chList.append({"key":key+"MaxYesterdayAt", "value":stats["maxAt"]})
+						if key+suf in dev.states: chList.append({"key":key+suf, "value":round(val, dec), "decimalPlaces":dec, "uiValue":ui(val)})
+					if key+"MinYesterdayAt" in dev.states: chList.append({"key":key+"MinYesterdayAt", "value":stats["minAt"]})
+					if key+"MaxYesterdayAt" in dev.states: chList.append({"key":key+"MaxYesterdayAt", "value":stats["maxAt"]})
 					midnightStr = today + " 00:00:00"
 					stats.update({"day":today, "min":stats["lastValue"], "minAt":midnightStr, "max":stats["lastValue"], "maxAt":midnightStr,
 									"integral":0., "seconds":0., "lastTime":midnight})
@@ -5140,9 +6126,9 @@ class Plugin(indigo.PluginBase):
 
 				for suf, val in [("MinToday", stats["min"]), ("MaxToday", stats["max"]), ("AveToday", ave)]:
 					val = round(val, dec)
-					if dev.states[key+suf] != val: chList.append({"key":key+suf, "value":val, "decimalPlaces":dec, "uiValue":ui(val)})
+					if key+suf in dev.states and dev.states[key+suf] != val: chList.append({"key":key+suf, "value":val, "decimalPlaces":dec, "uiValue":ui(val)})
 				for suf, val in [("MinTodayAt", stats["minAt"]), ("MaxTodayAt", stats["maxAt"])]:
-					if dev.states[key+suf] != val: chList.append({"key":key+suf, "value":val})
+					if key+suf in dev.states and dev.states[key+suf] != val: chList.append({"key":key+suf, "value":val})
 		except Exception:
 			self.indiLOG.log(40, "", exc_info=True)
 		return
@@ -5333,6 +6319,7 @@ class Plugin(indigo.PluginBase):
 						pollingFrequency = _emptyProps[self.SHELLY[shellyIndigoDevNumber]["devTypeId"]]["props"]["automaticPollingFrequency"]
 				if self.SHELLY[shellyIndigoDevNumber]["wsConnected"] or self.SHELLY[shellyIndigoDevNumber].get("mqttConnected", False): # device pushes its changes (websocket/mqtt, gen1 mqtt info every 30 secs), polling is just a backup
 					pollingFrequency = max(pollingFrequency, 300)
+					if self.SHELLY[shellyIndigoDevNumber].get("regularUpdateSeconds", 0) > 0: pollingFrequency = self.SHELLY[shellyIndigoDevNumber]["regularUpdateSeconds"]
 
 
 
@@ -6375,7 +7362,11 @@ class Plugin(indigo.PluginBase):
 							if noJson: return {}, "0"
 							r = "{}".format(resp)
 							r =  "timeout" if r.find("timed out")>-1 else r[0:50]
-							self.indiLOG.log(40, "Shelly reponse from {} url:{},  no json object returned:>{}<".format(ipNumber, url, resp) )
+							# gen2+ devices have no /settings page (404): expected during discovery, the caller then asks /shelly
+							if page == "settings" and getattr(resp, "status_code", 0) == 404:
+								if self.decideMyLog("Polling"): self.indiLOG.log(10, "Shelly {} has no /settings page (gen2+ device), trying /shelly".format(ipNumber))
+							else:
+								self.indiLOG.log(40, "Shelly reponse from {} url:{},  no json object returned:>{}<".format(ipNumber, url, resp) )
 							return {}, r
 
 						if  jsonAction == "print":
@@ -6470,6 +7461,7 @@ class Plugin(indigo.PluginBase):
 					changedOnly = []
 					dev = indigo.devices[devID]
 					props = dev.pluginProps
+					if devID in self.ignoredChildren: continue # child switched off in the parent device edit
 					for state in local[devId]:
 						if state not in dev.states:
 							self.indiLOG.log(40, "executeUpdateStatesDict dev:{} state:{} not present ".format(dev.name, state) )
@@ -6488,6 +7480,13 @@ class Plugin(indigo.PluginBase):
 						elif local[devId][state]["force"] == "ui":
 							if state+".ui" in dev.states:
 								if dev.states[state+".ui"] == local[devId][state]["uiValue"]: continue
+
+						if state in _analogChangeMin and self.analogChangePercent > 0:
+							if time.time() - self.stateLastWrite.get((devID, state), 0) < _analogRefreshSeconds and self.analogChangeIsSmall(state, local[devId][state]["value"], dev.states[state]): continue
+							self.stateLastWrite[(devID, state)] = time.time()
+						elif state in _stateMinWriteSeconds:
+							if time.time() - self.stateLastWrite.get((devID, state), 0) < _stateMinWriteSeconds[state]: continue
+							self.stateLastWrite[(devID, state)] = time.time()
 
 						dd = {"key":state, "value":local[devId][state]["value"]}
 						if local[devId][state]["uiValue"]		!="": dd["uiValue"]			= local[devId][state]["uiValue"]
@@ -6523,6 +7522,7 @@ class Plugin(indigo.PluginBase):
 					#self.indiLOG.log(10, "dev:{} updating states:{} ".format(devId, changedOnly))
 
 					self.minMaxStats(dev, changedOnly) # min / max / average of temperature, humidity, lux ..
+					self.energyDayStats(dev, changedOnly) # energy today / yesterday
 					self.execUpdateStatesList(dev,changedOnly)
 
 		except Exception as e:
@@ -6530,6 +7530,14 @@ class Plugin(indigo.PluginBase):
 				self.indiLOG.log(40, "", exc_info=True)
 		self.executeUpdateStatesDictActive = ""
 		return
+
+####-------------------------------------------------------------------------####
+	def analogChangeIsSmall(self, state, new, old):
+		try:
+			old, new = float(old), float(new)
+			return abs(new - old) <= max(abs(old) * _analogFixedPercent.get(state, self.analogChangePercent) / 100., _analogChangeMin[state])
+		except Exception:
+			return False
 
 ####-------------------------------------------------------------------------####
 	def initTypedStates(self, dev):
@@ -6726,20 +7734,16 @@ class Plugin(indigo.PluginBase):
 			if self.decideMyLog("SQLSuppresslog"): self.indiLOG.log(10, "setSqlLoggerIgnoreStatesAndVariables settings:{} ".format( self.SQLLoggingEnable) )
 			if not self.SQLLoggingEnable["devices"]: # switch sql logging off
 					for dev in indigo.devices.iter(self.pluginId):
-						sp = dev.sharedProps
-						if "sqlLoggerIgnoreStates" not in sp or _sqlLoggerIgnoreStates not in sp["sqlLoggerIgnoreStates"]:
-							sp["sqlLoggerIgnoreStates"] = copy.copy(_sqlLoggerIgnoreStates)
-							dev.replaceSharedPropsOnServer(sp)
+						# only these entries are added, the statistics states (option sqlNoStats) stay
+						if statsSqlIgnore.mergeIgnore(dev, add=_sqlLoggerIgnoreStates.split(",")):
 							outOffD += dev.name+"; "
 
 			else:  # switch sql logging (back) on
 					for dev in indigo.devices.iter(self.pluginId):
 						### alsways set completely
-						sp = dev.sharedProps
-						if "sqlLoggerIgnoreStates" in sp and len(sp["sqlLoggerIgnoreStates"]) > 0:
+						# only these entries are removed, the statistics states (option sqlNoStats) stay
+						if statsSqlIgnore.mergeIgnore(dev, remove=_sqlLoggerIgnoreStates.split(",")):
 							outOffD += dev.name+"; "
-							sp["sqlLoggerIgnoreStates"] = ""
-							dev.replaceSharedPropsOnServer(sp)
 
 
 
@@ -6957,8 +7961,10 @@ class Plugin(indigo.PluginBase):
 			if "em:0" in data: # triphase profile: totals on parent, phase a/b/c on child 1/2/3
 				em  = data["em:0"]
 				emd = data.get("emdata:0", {})
-				self.fillGen2Meter(dev, {"power":em.get("total_act_power"), "apparentPower":em.get("total_aprt_power"), "current":em.get("total_current"), "currentN":em.get("n_current"),
+				self.fillGen2Meter(dev, {"power":em.get("total_act_power"), "apparentPower":em.get("total_aprt_power"), "current":em.get("total_current"), "currentN":self.neutralCurrent(dev, em),
 										"energy":emd.get("total_act"), "energyReturned":emd.get("total_act_ret")})
+				if "neutralErrors" in dev.states and dev.pluginProps.get("neutralCurrent", "device") != "off":
+					self.addToStatesUpdateDict(devID, "neutralErrors", ", ".join(em.get("n_errors") or []) or "none")
 				for devNo, phase in [(1,"a_"), (2,"b_"), (3,"c_")]:
 					if devNo not in childDevs: continue
 					self.fillGen2Meter(childDevs[devNo], {"power":em.get(phase+"act_power"), "apparentPower":em.get(phase+"aprt_power"), "voltage":em.get(phase+"voltage"), "current":em.get(phase+"current"),
@@ -7019,6 +8025,9 @@ class Plugin(indigo.PluginBase):
 			if dev.deviceTypeId == "shellygen2presence":
 				self.fillGen2Presence(dev, data)
 
+			if dev.deviceTypeId == "shellyevcharger":
+				self.fillGen2Charger(dev, data)
+
 			if dev.deviceTypeId == "shellygen2alarm":
 				for comp in ["smoke:0", "flood:0"]:
 					if not isinstance(data.get(comp), dict): continue
@@ -7042,22 +8051,371 @@ class Plugin(indigo.PluginBase):
 			zones = sorted([int(comp.split(":")[1]) for comp in data if comp.find("presencezone:") == 0 and isinstance(data[comp], dict) and comp.split(":")[1].isdigit()])
 			if zones != []:
 				main = data["presencezone:{}".format(200 if 200 in zones else zones[0])]
+				due  = False # regular update (device edit) writes everything, also numObjects in enter / leave mode
 				if main.get("value") is not None:
 					present = bool(main["value"])
+					self.SHELLY[dev.id]["presenceOn"] = present
+					if present:		self.gen2PresenceArmLiveTrack(dev.id)
+					elif "trackedObjects" in dev.states and dev.states["trackedObjects"] != 0:
+						self.SHELLY[dev.id]["presenceObjects"] = []
+						self.SHELLY[dev.id]["presencePosWritten"] = {}
+						self.addToStatesUpdateDict(devID, "trackedObjects", 0)
+						self.addToStatesUpdateDict(devID, "objectPositions", "")
+					if dev.states.get("onOffState") != present: dev.updateStateImageOnServer(indigo.kStateImageSel.MotionSensorTripped if present else indigo.kStateImageSel.MotionSensor)
 					self.addToStatesUpdateDict(devID, "onOffState", present, uiValue="present" if present else "absent")
-					dev.updateStateImageOnServer(indigo.kStateImageSel.MotionSensorTripped if present else indigo.kStateImageSel.MotionSensor)
 				if main.get("num_objects") is not None and "numObjects" in dev.states:
+					# enter / leave mode: number of persons only written when the room becomes empty or occupied, not for every person
+					present  = bool(main.get("value", main["num_objects"] > 0))
+					oldState = dev.states.get("onOffState", None)
+					regular  = self.SHELLY[dev.id].get("regularUpdateSeconds", 0)
+					due      = regular > 0 and time.time() - self.SHELLY[dev.id].get("presenceRegularWrite", 0) >= regular - 5
+					if due: self.SHELLY[dev.id]["presenceRegularWrite"] = time.time()
+					if due or dev.pluginProps.get("presenceUpdates", "enterLeave") != "enterLeave" or oldState != present or int(main["num_objects"]) == 0:
 																				self.addToStatesUpdateDict(devID, "numObjects", int(main["num_objects"]))
+				self.gen2PresenceEasyTrigger(dev, main)
 				if "zones" in dev.states:
 					text = []
 					for zz in zones:
 						zone = data["presencezone:{}".format(zz)]
-						text.append("{}:{}({})".format(zz, "present" if zone.get("value") else "absent", zone.get("num_objects", "?")))
+						if dev.pluginProps.get("presenceUpdates", "enterLeave") == "enterLeave":	text.append("{}:{}".format(zz, "present" if zone.get("value") else "absent"))
+						else:																		text.append("{}:{}({})".format(zz, "present" if zone.get("value") else "absent", zone.get("num_objects", "?")))
 					self.addToStatesUpdateDict(devID, "zones", ", ".join(text))
 			if isinstance(data.get("illuminance:0"), dict):
 				ill = data["illuminance:0"]
 				if ill.get("illumination") is not None and "illumination" in dev.states:	self.addToStatesUpdateDict(devID, "illumination", ill["illumination"])
 				if ill.get("lux") is not None and "lux" in dev.states:					self.fillSensor(dev, {"lux":{"value":ill["lux"]}}, "lux", "lux")
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def neutralCurrent(self, dev, em):
+		# device edit option neutralCurrent: "device" = n_current (only meters with a neutral current sensor, else null), "calc" = from the 3 phases, "off"
+		# calc: vector sum of the phase currents, phases 0 / -120 / +120 deg, each shifted by its power factor angle (assumed lagging = inductive);
+		# negative active power (export) turns the current by 180 deg. an estimate: lead / lag is not known
+		try:
+			mode = dev.pluginProps.get("neutralCurrent", "device")
+			if mode == "off":		return None
+			if mode == "device":	return em.get("n_current")
+			re_, im_ = 0., 0.
+			for phase, angle in [("a_", 0.), ("b_", -120.), ("c_", 120.)]:
+				amps = em.get(phase+"current")
+				if amps is None: return None
+				pf   = em.get(phase+"pf")
+				phi  = math.acos(min(1., abs(float(pf)))) if pf is not None else 0.
+				if float(em.get(phase+"act_power") or 0) < 0: angle += 180.
+				ang  = math.radians(angle) - phi
+				re_ += float(amps) * math.cos(ang)
+				im_ += float(amps) * math.sin(ang)
+			return round(math.hypot(re_, im_), 3)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return None
+
+####-------------------------------------------------------------------------####
+	def fillGen2Charger(self, dev, data):
+		# EV charger: virtual components owned by service:0
+		# boolean:200 start charging, enum:200 charger state, number:200 current limit A, number:201 session energy kWh, number:202 session duration min
+		# object:200 {"total_power","total_current","total_act_energy" (Wh), "phase_a|b|c":{"voltage","current","power"}}, service:0 "errors":[..] when there are any
+		try:
+			devID = str(dev.id)
+			def val(comp):
+				return data[comp].get("value") if isinstance(data.get(comp), dict) else None
+			start	= val("boolean:200")
+			state	= val("enum:200")
+			if start is not None and "startCharging" in dev.states:	self.addToStatesUpdateDict(devID, "startCharging", bool(start))
+			if state is not None and "chargerState" in dev.states:
+				self.addToStatesUpdateDict(devID, "chargerState", state, uiValue=_evChargerStates.get(state, state))
+			if start is not None or state is not None:
+				if start is None: start = dev.states.get("startCharging", False)
+				if state is None: state = dev.states.get("chargerState", "")
+				isOn = bool(start) or state == "charger_charging"
+				uiValue = _evChargerStates.get(state, state) if state != "" else ("on" if isOn else "off")
+				if dev.states.get("onOffState") != isOn or dev.states.get("onOffState.ui", "") != uiValue:
+					self.addToStatesUpdateDict(devID, "onOffState", isOn, uiValue=uiValue)
+					if   state.find("fault") > -1:	image = indigo.kStateImageSel.SensorTripped
+					elif isOn:						image = indigo.kStateImageSel.PowerOn
+					else:							image = indigo.kStateImageSel.PowerOff
+					dev.updateStateImageOnServer(image)
+			self.chargerRestoreCurrent(dev, data, val("number:200"))
+			for comp, state, digits, unit in [("number:200", "currentLimit", 0, "A"), ("number:201", "sessionEnergy", 2, "kWh"), ("number:202", "sessionDuration", 0, "min")]:
+				x = val(comp)
+				if x is None or state not in dev.states: continue
+				x = round(float(x), digits)
+				if digits == 0: x = int(x) # Number states: 6, not 6.0
+				self.addToStatesUpdateDict(devID, state, x, uiValue="{:.{}f}[{}]".format(x, digits, unit), decimalPlaces=digits)
+			obj = val("object:200")
+			if isinstance(obj, dict):
+				self.fillGen2Meter(dev, {"power":obj.get("total_power"), "current":obj.get("total_current"), "energy":obj.get("total_act_energy")}, setOnOff=False)
+				for phase, ab in [("phase_a", "A"), ("phase_b", "B"), ("phase_c", "C")]:
+					pp = obj.get(phase)
+					if not isinstance(pp, dict): continue
+					for key, state, digits, unit in [("voltage", "voltage", self.voltageDigits, "V"), ("current", "current", self.currentDigits, "A"), ("power", "power", self.powerDigits, "W")]:
+						if pp.get(key) is None or state+ab not in dev.states: continue
+						x = round(float(pp[key]), digits)
+						self.addToStatesUpdateDict(devID, state+ab, x, uiValue="{:.{}f}[{}]".format(x, digits, unit), decimalPlaces=digits)
+			svc = data.get("service:0")
+			if isinstance(svc, dict) and "errors" in dev.states:
+				errors = svc.get("errors") or []
+				if not isinstance(errors, list): errors = [errors]
+				self.addToStatesUpdateDict(devID, "errors", ", ".join(["{}".format(ee) for ee in errors]) if errors != [] else "none")
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def chargerRestoreCurrent(self, dev, data, limit):
+		# the charger does not store the current limit (number:200 persisted false, default 8A): a restart may reset it.
+		# once per charger boot (sys uptime < 10 min): send the last limit before the restart (= state currentLimit, not yet overwritten) or a fixed value
+		try:
+			mode = dev.pluginProps.get("evc_restoreMode", "last")
+			if mode == "off" or limit is None: return
+			try:	uptime = float(data["sys"]["uptime"])
+			except:	return
+			if uptime > 600: return
+			# boot time from the same snapshot (unixtime - uptime): stays the same also when the status part is old
+			try:	boot = int(float(data["sys"]["unixtime"]) - uptime)
+			except:	return
+			if abs(boot - self.SHELLY[dev.id].get("evcRestoreBoot", 0)) < 60: return # this boot already done
+			self.SHELLY[dev.id]["evcRestoreBoot"] = boot
+			if mode == "fixed":
+				try:	target = int(float(dev.pluginProps.get("evc_restoreAmps", "16")))
+				except:	return
+			else:
+				try:	target = int(float(dev.states.get("currentLimit", 0)))
+				except:	return
+			if not 6 <= target <= 32 or int(float(limit)) == target: return
+			self.indiLOG.log(20, "{}: charger restarted {:.0f} sec ago, current limit is {}A, setting it back to {}A".format(dev.name, uptime, int(float(limit)), target))
+			threading.Thread(target=self.gen2ChargerSend, args=(dev, "rpc/Number.Set?id=200&value={}".format(target), dev.id), daemon=True).start()
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def actionControlGen2Charger(self, action, dev, queueID):
+		# on = start charging, off = stop charging (boolean:200 of the charger service)
+		try:
+			if   action.deviceAction == indigo.kDimmerRelayAction.TurnOn:	on = True
+			elif action.deviceAction == indigo.kDimmerRelayAction.TurnOff:	on = False
+			elif action.deviceAction == indigo.kDimmerRelayAction.Toggle:	on = not dev.states.get("onOffState", False)
+			else:
+				self.indiLOG.log(30, "{}: action {} not supported for the EV charger".format(dev.name, action.deviceAction))
+				return
+			self.gen2ChargerSend(dev, "rpc/Boolean.Set?id=200&value={}".format("true" if on else "false"), queueID)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def gen2ChargerSend(self, dev, page, queueID):
+		if self.decideMyLog("Actions"): self.indiLOG.log(10, "ACTIONS: {} sending {}".format(dev.name, page))
+		jData, retCode = self.execShellySend(self.SHELLY[queueID]["ipNumber"], page, timeoutMax=5)
+		ok = retCode == "0" and not (isinstance(jData, dict) and "code" in jData)
+		if not ok: self.indiLOG.log(30, "{}: {} not successful, ret:{} {}".format(dev.name, page, retCode[:50], jData))
+		self.addToShellyPollerQueue(queueID, "status", now=True, calledFrom="gen2ChargerSend")
+		return ok
+
+####-------------------------------------------------------------------------####
+	def gen2PresenceEasyTrigger(self, dev, main):
+		# state easyTrigger for simple triggers: firstEntered (0 --> occupied), lastLeft (--> empty), personEntered / personLeft (count up / down while occupied)
+		# from presence value and num_objects of the main zone, whatever path they come from (websocket, mqtt, action, polling). first data after start only sets the reference
+		try:
+			if "easyTrigger" not in dev.states: return
+			num = main.get("num_objects")
+			try:	num = int(num) if num is not None else None
+			except:	num = None
+			present = main.get("value")
+			if present is None and num is not None: present = num > 0
+			if present is None: return
+			present = bool(present)
+			dd = self.SHELLY[dev.id]
+			oldP, oldN = dd.get("easyPresent"), dd.get("easyCount")
+			dd["easyPresent"] = present
+			if num is not None: dd["easyCount"] = num
+			if oldP is None: return
+			event = ""
+			if   present and not oldP:	event = "firstEntered"
+			elif oldP and not present:	event = "lastLeft"
+			elif present and num is not None and oldN is not None and num != oldN and num > 0 and oldN > 0:
+				event = "personEntered" if num > oldN else "personLeft"
+			if event == "": return
+			if dev.states["easyTrigger"] == event: dev.updateStateOnServer("easyTrigger", "none") # same event again: a change is needed to fire the trigger
+			self.addToStatesUpdateDict(str(dev.id), "easyTrigger", event)
+			if "easyTriggerTime" in dev.states: self.addToStatesUpdateDict(str(dev.id), "easyTriggerTime", datetime.datetime.now().strftime(_defaultDateStampFormat))
+			if self.decideMyLog("WebSocket") or self.decideMyLog("MQTT"): self.indiLOG.log(10, "presence {}: easyTrigger {} (persons {} --> {})".format(dev.name, event, oldN, num))
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def gen2HasWebhooks(self, devId):
+		try:	return _emptyProps[self.SHELLY[devId]["devTypeId"]].get("gen2Webhooks", []) != []
+		except:	return False
+
+####-------------------------------------------------------------------------####
+	def gen2Rpc(self, ipNumber, method, params=None, timeoutMax=5):
+		# rpc call w params as json values in the url (GET)
+		page = "rpc/" + method
+		if params: page += "?" + "&".join("{}={}".format(key, urlQuote(json.dumps(params[key], separators=(",",":")), safe="")) for key in params)
+		return self.execShellySend(ipNumber, page, timeoutMax=timeoutMax)
+
+####-------------------------------------------------------------------------####
+	def gen2PushWebhooksThread(self, devId):
+		# gen2+ "actions": create / update the webhooks on the device that call the plugin http listener (like gen1 action urls)
+		# only hooks named indigo_.. are touched, others set up by the user stay
+		try:
+			if devId not in self.SHELLY or not self.gen2HasWebhooks(devId): return
+			if self.SHELLY[devId].get("webhookPushActive", False): return
+			self.SHELLY[devId]["webhookPushActive"] = True
+			name	 = indigo.devices[devId].name
+			if not self.isValidIP(self.IndigoServerIPNumber):
+				self.indiLOG.log(30, "actions push {}: set the ip number of the indigo server in plugin config first".format(name))
+				return
+			ipNumber = self.SHELLY[devId]["ipNumber"]
+			base	 = "http://{}:{}/?".format(self.IndigoServerIPNumber, self.portOfIndigoServer)
+			status, retCode = self.gen2FetchComponents(ipNumber)
+			if retCode != "0" or not isinstance(status, dict):
+				self.indiLOG.log(30, "actions push {}: device not answering".format(name))
+				return
+			wanted = {}
+			for event, comp, query in _emptyProps[self.SHELLY[devId]["devTypeId"]]["gen2Webhooks"]:
+				if not self.gen2WebhookWanted(devId, event): continue
+				for key in status:
+					if key.split(":")[0] != comp or key.find(":") == -1: continue
+					cid = int(key.split(":")[1])
+					wanted["indigo_{}_{}".format(event.replace(".", "_"), cid)] = {"event":event, "cid":cid, "url":base + query + "&cid={}".format(cid)}
+			hooks, retCode = self.gen2Rpc(ipNumber, "Webhook.List")
+			if retCode != "0" or not isinstance(hooks, dict) or "hooks" not in hooks:
+				self.indiLOG.log(30, "actions push {}: Webhook.List not answered: {}".format(name, "{}".format(hooks)[:200]))
+				return
+			nNew = nUpd = nDel = nOk = 0
+			errors = []
+			have = {}
+			for hook in hooks["hooks"]:
+				if "{}".format(hook.get("name", "")).find("indigo_") == 0: have[hook["name"]] = hook
+			for hookName, want in sorted(wanted.items()):
+				if hookName in have:
+					hook = have[hookName]
+					if hook.get("enable") and hook.get("urls") == [want["url"]] and hook.get("event") == want["event"] and hook.get("cid") == want["cid"]:
+						nOk += 1
+						continue
+					ret, retCode = self.gen2Rpc(ipNumber, "Webhook.Update", {"id":hook["id"], "enable":True, "urls":[want["url"]]})
+					if retCode == "0" and isinstance(ret, dict) and "rev" in ret: nUpd += 1
+					else: errors.append("{}: {}".format(hookName, "{}".format(ret)[:100]))
+				else:
+					ret, retCode = self.gen2Rpc(ipNumber, "Webhook.Create", {"cid":want["cid"], "enable":True, "event":want["event"], "name":hookName, "urls":[want["url"]]})
+					if retCode == "0" and isinstance(ret, dict) and "id" in ret: nNew += 1
+					else: errors.append("{}: {}".format(hookName, "{}".format(ret)[:100]))
+			for hookName in have:
+				if hookName in wanted: continue
+				ret, retCode = self.gen2Rpc(ipNumber, "Webhook.Delete", {"id":have[hookName]["id"]})
+				if retCode == "0": nDel += 1
+			if errors != []:
+				self.indiLOG.log(30, "actions push {}: not accepted: {}".format(name, "; ".join(errors)))
+			else:
+				self.indiLOG.log(20, "actions push {}: {} new, {} updated, {} removed, {} already set; device calls {}".format(name, nNew, nUpd, nDel, nOk, base[:-2]))
+				if "lastSuccessfullConfigPush" in indigo.devices[devId].states:
+					self.addToStatesUpdateDict(str(devId), "lastSuccessfullConfigPush", datetime.datetime.now().strftime(_defaultDateStampFormat))
+					self.executeUpdateStatesDict(onlyDevID=devId, calledFrom="gen2PushWebhooksThread")
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		finally:
+			try:	self.SHELLY[devId]["webhookPushActive"] = False
+			except:	pass
+		return
+
+####-------------------------------------------------------------------------####
+	def gen2WebhookWanted(self, devId, event):
+		# device edit choices: presenceUpdates enterLeave (default) / count / off, illuminationUpdates (default on)
+		try:	props = indigo.devices[devId].pluginProps
+		except:	props = {}
+		mode = props.get("presenceUpdates", "enterLeave")
+		if event == "presencezone.presence":	return mode in ["enterLeave", "count"]
+		if event == "presencezone.counter":		return mode == "count"
+		if event == "illuminance.change":		return "{}".format(props.get("illuminationUpdates", True)).lower() not in ["false", "0", "no"]
+		return True
+
+####-------------------------------------------------------------------------####
+	def gen2HttpAction(self, dev, data):
+		# call from a device action (webhook): ?presence=true&cid=200 / ?numObjects=2&cid=200 / ?illumination=dark&cid=0  --> same path as a websocket status message
+		try:
+			# events also come by websocket / mqtt. an action url can arrive later than the next mqtt message and would set an old value again. only used when those are silent
+			if time.time() - self.SHELLY[dev.id].get("gen2LastLive", 0) < _gen2LiveSeconds: return
+			query = data.split("?", 1)[1] if data.find("?") > -1 else data.lstrip("/")
+			values = {}
+			for item in query.split("&"):
+				if item.find("=") > -1:
+					key, value = item.split("=", 1)
+					values[key] = urlUnquote(value)
+			cid = values.get("cid", "0")
+			params = {}
+			if "presence" in values:		params["presencezone:{}".format(cid)] = {"value":values["presence"].lower() in ["true", "1", "on"]}
+			if "numObjects" in values:
+				try:	params.setdefault("presencezone:{}".format(cid), {})["num_objects"] = int(float(values["numObjects"]))
+				except:	pass
+			if "illumination" in values:	params["illuminance:{}".format(cid)] = {"illumination":values["illumination"]}
+			if "presence" in values and "action_from_device" in dev.states:	self.addToStatesUpdateDict(str(dev.id), "action_from_device", query[:100]) # only enter / leave, not count or light level changes
+			if params == {}: return
+			self.gen2MergeStatus(dev.id, params)
+			self.SHELLY[dev.id]["gen2LastSent"] = 0 # no rate limit for actions
+			self.gen2FlushStatus(dev.id)
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def gen2PresenceUpdateSeconds(self, devId):
+		# device edit "positions of persons (live tracking)": 0 = off
+		try:	return int(indigo.devices[devId].pluginProps.get("positionUpdateSeconds", "10"))
+		except:	return 0
+
+####-------------------------------------------------------------------------####
+	def gen2PresenceArmLiveTrack(self, devId):
+		# Presence.LiveTrack runs for 60 secs on the device, then stops: ask again every 50 secs while someone is in the room
+		try:
+			if self.gen2PresenceUpdateSeconds(devId) <= 0: return
+			if time.time() - self.SHELLY[devId].get("liveTrackArmed", 0) < 50: return
+			self.SHELLY[devId]["liveTrackArmed"] = time.time()
+			ipNumber = self.SHELLY[devId]["ipNumber"]
+			threading.Thread(name=u'self.liveTrack', target=self.execShellySend, args=(ipNumber, "rpc/Presence.LiveTrack", 5), daemon=True).start()
+		except Exception:
+			self.indiLOG.log(40, "", exc_info=True)
+		return
+
+####-------------------------------------------------------------------------####
+	def gen2PresenceTrack(self, devId, objects):
+		# track event: [{"id":4, "x":-0.45, "y":0.65, "z":0.06, "minz":1.81, "maxz":1.88}, ..] x = sideways, y = away from the sensor [m]
+		try:
+			if devId not in self.SHELLY or devId not in indigo.devices: return
+			dev = indigo.devices[devId]
+			if "trackedObjects" not in dev.states: return
+			every = self.gen2PresenceUpdateSeconds(devId)
+			if every <= 0: return
+			if self.SHELLY[devId].get("presenceOn", True): self.gen2PresenceArmLiveTrack(devId)
+			objs = []
+			for obj in objects if isinstance(objects, list) else []:
+				try:	x, y = float(obj["x"]), float(obj["y"])
+				except:	continue
+				objs.append({"id":obj.get("id", "?"), "x":x, "y":y, "dist":math.sqrt(x*x + y*y), "angle":math.degrees(math.atan2(x, y))})
+			objs.sort(key=lambda o: o["dist"])
+			self.SHELLY[devId]["presenceObjects"] = objs
+			sinceWrite = time.time() - self.SHELLY[devId].get("presenceStatesWritten", 0)
+			if sinceWrite < every: return
+			old = self.SHELLY[devId].get("presencePosWritten", {})
+			moved = len(objs) != len(old) or any(o["id"] not in old or math.hypot(o["x"] - old[o["id"]][0], o["y"] - old[o["id"]][1]) > _presenceMinMoveMeters for o in objs)
+			if not moved and sinceWrite < _analogRefreshSeconds: return
+			self.SHELLY[devId]["presenceStatesWritten"] = time.time()
+			self.SHELLY[devId]["presencePosWritten"] = {o["id"]:(o["x"], o["y"]) for o in objs}
+			devID = str(devId)
+			self.addToStatesUpdateDict(devID, "trackedObjects", len(objs))
+			self.addToStatesUpdateDict(devID, "objectPositions", ", ".join("{}: {:.1f}m {:.0f}°".format(o["id"], o["dist"], o["angle"]) for o in objs))
+			if objs != []:
+				near = objs[0]
+				self.addToStatesUpdateDict(devID, "nearestDistance",	round(near["dist"], 2),		uiValue="{:.2f} m".format(near["dist"]), decimalPlaces=2)
+				self.addToStatesUpdateDict(devID, "nearestAngle",		round(near["angle"], 0),	uiValue="{:.0f}°".format(near["angle"]), decimalPlaces=0)
+				self.addToStatesUpdateDict(devID, "nearestX",			round(near["x"], 2),		uiValue="{:.2f} m".format(near["x"]), decimalPlaces=2)
+				self.addToStatesUpdateDict(devID, "nearestY",			round(near["y"], 2),		uiValue="{:.2f} m".format(near["y"]), decimalPlaces=2)
+			with self.gen2CacheLock: self.SHELLY[devId]["gen2Pending"] = True # goes to indigo in one call together w the other states at the next flush
 		except Exception:
 			self.indiLOG.log(40, "", exc_info=True)
 		return
@@ -7151,7 +8509,7 @@ class Plugin(indigo.PluginBase):
 				x = round(float(values[state]), digits)
 				self.addToStatesUpdateDict(devID, state, x, uiValue="{:.{}f}[{}]".format(x, digits, unit) if unit != "" else "{:.{}f}".format(x, digits), decimalPlaces=digits)
 
-			if setOnOff and values.get("power") is not None and "onOffState" in dev.states:
+			if setOnOff and values.get("power") is not None and "onOffState" in dev.states and dev.deviceTypeId not in _onlineOnOffDevTypes:
 				isOn = values["power"] != 0
 				if dev.states["onOffState"] != isOn:
 					self.addToStatesUpdateDict(devID, "onOffState", isOn)
@@ -7308,6 +8666,7 @@ class Plugin(indigo.PluginBase):
 	def gen2MergeMessage(self, devId, msg):
 		# msg is a json rpc answer (Shelly.GetStatus) or notification (NotifyStatus, NotifyFullStatus, NotifyEvent)
 		if not isinstance(msg, dict): return
+		if devId in self.SHELLY: self.SHELLY[devId]["gen2LastLive"] = time.time()
 		if "result" in msg and isinstance(msg["result"], dict):
 			self.gen2MergeStatus(devId, self.gen2ComponentsToStatus(msg["result"]), full=True)
 		elif "method" in msg:
@@ -7328,6 +8687,8 @@ class Plugin(indigo.PluginBase):
 				if comp == "ts": continue
 				if isinstance(params[comp], dict) and isinstance(cache.get(comp), dict): cache[comp].update(params[comp])
 				else:																	 cache[comp] = copy.deepcopy(params[comp])
+				if comp == "sys" and isinstance(params[comp], dict) and isinstance(params[comp].get("uptime"), (int, float)):
+					dd["gen2UptimeAt"] = time.time() # sys.uptime is only sent w a full status, it is moved forward on flush
 			dd["gen2Pending"] = True
 		return
 
@@ -7340,6 +8701,9 @@ class Plugin(indigo.PluginBase):
 			if not dd.get("gen2Pending", False) or dd.get("gen2Cache", {}) == {}: return
 			if time.time() - dd.get("gen2LastSent", 0) < self.gen2WsMinUpdateSeconds: return
 			data = copy.deepcopy(dd["gen2Cache"])
+			if isinstance(data.get("sys"), dict) and isinstance(data["sys"].get("uptime"), (int, float)) and dd.get("gen2UptimeAt", 0) > 0:
+				# cached uptime is from the last full status (eg 7h00), add the time since then, otherwise upFor jumps back and forth vs polling
+				data["sys"]["uptime"] = data["sys"]["uptime"] + int(time.time() - dd["gen2UptimeAt"])
 			dd["gen2Pending"]	= False
 			dd["gen2LastSent"]	= time.time()
 			ipNumber			= dd["ipNumber"]
@@ -7351,12 +8715,17 @@ class Plugin(indigo.PluginBase):
 		try:
 			out = ""
 			for event in events:
+				if event.get("component", "") == "presence" and event.get("event", "") == "track": # presence gen4 live tracking, every second
+					self.gen2PresenceTrack(devId, event.get("object", []))
+					continue
+				if event.get("component", "").split(":")[0] in _noActionFromDeviceComps: continue # same event also comes as action url, 2 different texts would flip the state each time
 				out += "{}:{};".format(event.get("component", ""), event.get("event", ""))
 			if out == "": return
+			touched = set() # one combined state update per device
 			if self.decideMyLog("WebSocket") or self.decideMyLog("MQTT"): self.indiLOG.log(10, "gen2 devId:{} event: {}".format(devId, out))
 			if "action_from_device" in indigo.devices[devId].states:
 				self.addToStatesUpdateDict(str(devId), "action_from_device", out.strip(";"))
-				self.executeUpdateStatesDict(onlyDevID=devId, calledFrom="gen2WsEvent")
+				touched.add(devId)
 			# button events (single_push, double_push, long_push ..) of input:n go to lastEvent of the device for channel n
 			for event in events:
 				comp = event.get("component", "")
@@ -7365,7 +8734,8 @@ class Plugin(indigo.PluginBase):
 				if devX is None or "lastEvent" not in devX.states: continue
 				self.addToStatesUpdateDict(str(devX.id), "lastEvent", event["event"])
 				if "lastEventTime" in devX.states: self.addToStatesUpdateDict(str(devX.id), "lastEventTime", datetime.datetime.now().strftime(_defaultDateStampFormat))
-				self.executeUpdateStatesDict(onlyDevID=devX.id, calledFrom="gen2WsEvent")
+				touched.add(devX.id)
+			for touchedId in touched: self.executeUpdateStatesDict(onlyDevID=touchedId, calledFrom="gen2WsEvent")
 		except Exception:
 			self.indiLOG.log(40, "", exc_info=True)
 		return
@@ -7441,6 +8811,9 @@ class Plugin(indigo.PluginBase):
 		# gen2+ dimmers, covers, color lights. relays go to actionControlGen2Switch. channel id = 0 for the parent, devNo for a child
 		try:
 			devType = dev.deviceTypeId.replace("-child", "")
+			if devType == "shellyevcharger":
+				self.actionControlGen2Charger(action, dev, queueID)
+				return
 			if devType not in ["shellygen2light", "shellygen2cover", "shellygen2rgbw"]:
 				self.actionControlGen2Switch(action, dev, queueID)
 				return
@@ -7476,8 +8849,16 @@ class Plugin(indigo.PluginBase):
 			if page == "":
 				self.indiLOG.log(30, "{}: action {} not supported for this device".format(dev.name, action.deviceAction))
 				return
+			# dimmer not calibrated: device refuses brightness (code -109), send on only; try brightness again after 1 hour
+			if "&brightness=" in page and time.time() - self.SHELLY[queueID].get("gen2NotCalibrated", 0) < 3600:
+				page = page.split("&brightness=")[0]
 			if self.decideMyLog("Actions"): self.indiLOG.log(10, "ACTIONS: {} sending {}".format(dev.name, page))
 			jData, retCode = self.execShellySend(self.SHELLY[queueID]["ipNumber"], page, timeoutMax=5)
+			if "&brightness=" in page and isinstance(jData, dict) and jData.get("code") == -109 and "calibrat" in str(jData.get("message", "")).lower():
+				self.SHELLY[queueID]["gen2NotCalibrated"] = time.time()
+				self.indiLOG.log(30, "{}: dimmer output is not calibrated, brightness ignored, only switching on. Calibrate it in the Shelly app".format(dev.name))
+				page = page.split("&brightness=")[0]
+				jData, retCode = self.execShellySend(self.SHELLY[queueID]["ipNumber"], page, timeoutMax=5)
 			if retCode != "0" or (isinstance(jData, dict) and "code" in jData):
 				self.indiLOG.log(30, "{}: {} not successful, ret:{} {}".format(dev.name, page, retCode[:50], jData))
 			self.addToShellyPollerQueue(queueID, "status", now=True, calledFrom="actionControlGen2")

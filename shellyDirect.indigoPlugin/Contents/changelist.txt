@@ -1,4 +1,24 @@
-Added features / changes in v2026.1.2 @ 2026-11-07
+Added features / changes in v2026.1.3 @ 2026-12-03
+===================================================
+1. new device: Shelly / TopAC 22kW EV wall charger (shellyevcharger). on/off = start/stop charging; states charger state,
+   max current, session energy / duration, power / current / voltage per phase, energy with statistics.
+2. EV charger actions and menus: "start / stop / max current / limits" (all on one page) and "one setting / daily time window".
+   device edit: charger settings (read from the charger, only changes sent), max current set back after a charger restart.
+3. gen2 dimmer not calibrated: switches on without brightness instead of failing.
+4. discovery: 404 of /settings on gen2+ devices no longer logged as error. sum device: missing source warning says why.
+5. Pro 3EM / 3EM-63 (3 phase mode): device edit option neutral current (currentN): from the device, calculated from the 3 phases, or off.
+   new state neutralErrors.
+
+Added features / changes in v2026.1.2 @ 2026-11-16
+===================================================
+1. device tags (Indigo 2026.1 / API 3.9, deviceTags.py): new plugin-config section "== Device tags =="
+   with checkbox "Add a tag to all devices of this plugin" (tagsEnabled), a tag name (tagName, default
+   "shelly") and a color menu (tagColor, default purple). When enabled, every plugin device gets the tag
+   at device start and all devices get it when the config is saved; the tag is created in the Indigo tag
+   library if missing and its color set/kept. The plugin never removes a tag. Silently inactive on Indigo
+   older than 2026.1. shared module across the author's plugins.
+
+Added features / changes in v2026.1.1 @ 2026-11-07
 ===================================================
 1. subscribe to messages sent from gen2 shelly devices:
    plugin opens a websocket to ws://ip/rpc and sends one rpc request, the device then pushes
@@ -108,6 +128,40 @@ Added features / changes in v2026.1.2 @ 2026-11-07
 44. removed time tracking (cProfile, variable enableTimeTracking_shelly) from config and code
 45. fixed errors in error paths: device edit of a parent with sensorNo logged an error, expired check / ip change / queue / validate error logs used undefined names; removed 2 unused functions
 46. gen2/3/4: websocket is closed while the device is connected over MQTT (state wsSubscription = "off, using MQTT"), restarts when MQTT disconnects. no more double traffic. plugin config section headings in green
+47. presence gen4: positions of persons from live tracking (plugin keeps Presence.LiveTrack on while someone is in the room): trackedObjects, nearestDistance, nearestAngle, nearestX, nearestY, objectPositions. device edit: update states every 2 / 10 / 60 secs or off
+48. presence gen4: plugin sets actions (webhooks) on the device that call the plugin http listener: enter / leave (presencezone.presence), number of persons (presencezone.counter), illumination change. set at device creation and plugin start (only indigo_.. actions are changed), menu "Set on device: action URLs + settings (gen1), actions (presence)"
+49. presence gen4 device edit: "persons in room, update when": 0 / 1 or more persons (enter / leave, default) / every person added / removed / off, and "illumination, update on change" (default on). only the chosen actions are set on the device; in enter / leave mode numObjects is written only when the room becomes occupied or empty (no flood of updates)
+50. presence gen4 device edit: "regular update of all states every" 1 (default) / 5 / 15 minutes: polled at that interval also while websocket / MQTT are connected (was max every 5 min, longer than the 3 min expiration), all states incl. numObjects are written then. expiration is raised on save if shorter than 2 x the interval
+51. presence gen4 positions: nearestDistance / nearestX / nearestY written w 2 decimal places, nearestAngle w 0 (indigo showed eg 0.7000001)
+52. gen1 devices w child devices (eg em3): children are now filled in child number order 1,2,3; before the order of the stored list was used, phases could go to the wrong child
+53. sum device edit: slots above the count are cleared on save (a removed device stayed in the props); the same device + state in two slots of one kind is refused (was counted twice)
+54. gen2/3/4 upFor jumped back and forth (eg presence: 7 Hours, 24 Minutes / 7 Hours, 0 Minutes): websocket / MQTT updates used the uptime of the last full status, now moved forward by the time since then
+55. presence gen4: new state easyTrigger for simple triggers: first person has entered / last person has left / one person has entered / one person has left (+ easyTriggerTime); the same event twice also fires (set to none in between)
+56. daily min / max (w time) / average, today + yesterday, now also for power, current, voltage of all devices that have them (relays, plugs, dimmers, em / 3em + children). device edit: section DAILY STATISTICS w a checkbox per state, added automatically for every device type w such states; power / current / voltage default off, temperature / humidity / lux / gas stay on
+57. energy used today / yesterday: new states energyToday, energyYesterday, energyTodayDate (and energyReturned..) for all devices w an energy counter = increase of the counter since midnight; a counter reset (gen1 reboot) is handled. checkbox "energy: used today / yesterday" in DAILY STATISTICS, default off
+58. energy per quarter hour (:00 :15 :30 :45): energyLast15Min (and energyReturnedLast15Min) = energy used in the last finished quarter hour, for sql logging / plots / electricity cost. values that span 2 quarter hours are split by time; closed 90 secs after the end (checked every minute). own option "energy: used per 15 min" (default off), "energy: used today / yesterday" (default off); states are dynamic, only there while the option is on
+59. daily statistics on / off per type: plugin config section "DAILY STATISTICS: defaults for all devices" (temperature, humidity, pressure, gas, lux on; power, current, voltage, energy today, energy per 15 min off). device edit: menu per measurement default (plugin config) / on / off, replaces the checkboxes (old settings kept). saving the plugin config adds / removes the states on the devices
+60. device edit DAILY STATISTICS menus did not show (added at run time, indigo did not pick that up): now in Devices.xml for all 39 device types w such measurements. removed a duplicate hidden field in shellyem
+61. power daily statistics: only max (w time) and average, today / yesterday; no min states (mostly 0). device option "power: daily max / ave"
+62. fewer state changes: action_from_device of presence sensor only on enter / leave (was every count / light change and twice w different text: action url + mqtt/websocket); WiFi_rssi written at most every 5 minutes, lastMessageFromDevice at most every 60 secs
+63. voltage written only if it changed by more than 5% or the last write is more than 5 minutes ago
+64. fewer state changes for analog values: power, apparent power, current, power factor, frequency only written if changed by more than x% (plugin config, default 3%, voltage stays 5%) and more than the measured noise (1W, 0.01A, 0.05 pf, 0.1Hz), or after 5 minutes. presence: position states only if a person moved more than 0.5m (or after 5 minutes), illumination at most every 2 minutes, zones at most every minute
+65. presence sensor events came twice (action url and mqtt / websocket): action urls are now ignored while mqtt or websocket delivers messages (last 2 minutes), late action urls could set an old value again
+66. combined state updates: position states of the presence sensor go to indigo together with the other states at the next update, device events write once per device, state image only set when presence changes. number of persons (numObjects) at most every 10 secs; position states never faster than the update time in the device edit, also when the number of persons changes
+67. fixed error in daily statistics: __file__ is not defined inside indigo
+68. em devices: device edit has a reset button for energy and returned energy (counters on the shelly, all channels); tick the checkbox to show the button
+69. shelly em / 3em child devices and pro 3em child devices have no on/off any more (was only power not 0), sensor value = power; existing devices are changed at start. these show the energy meter symbol (grey when expired), em child display state is power (was status, a state they do not have)
+70. pro 3em parent keeps on/off, it now means the device is online: on w every message from the device, off when expired (was power not 0)
+71. shelly flood (gen1): the device is on/off (flood = on), temperature is now a child device. existing devices get the child device at the next start of the plugin
+72. parent device edit: option on/off for each child device (default on). off = child is not created if deleted and ignored if it exists (no state updates)
+73. shelly flood: temperature child is updated from the report of the sensor (data?temp=..), not only from a status poll that a sleeping sensor often does not answer
+74. saving a parent device creates child devices that are missing and have the option on, eg after a child was deleted and the option is ticked again
+75. energy history (eg em / 3em): option "energy: day-2 .. day-6, week, month, year" (plugin config default, device edit default / on / off, default off): states <energy>Day_2 .. Day_6, ThisWeek, LastWeek, ThisMonth, LastMonth, ThisYear, LastYear, also for energy returned. week = monday .. sunday. continues correctly after a restart, also when the plugin was off for some days
+76. energy reset button: today / week / month .. continue from the counters at 0; a late reading with the old total (in transit when the reset was done) is ignored for 60 secs, it would have been counted as new energy
+77. menu: set a state / a property of any shellyDirect device (like piBeacon). shows the current value and type, the new value gets the same type. after a state change the daily statistics / energy history continue from the new values
+78. energy today / week / month / year now like homematic: switchpoints in the json state <energy>At0 (counter at the start of day, week, month, year), totals = counter - switchpoint. counter reset (device or RESET button): switchpoints := - used so far, totals continue, <energy>Reset = date. switchpoints can be edited with the set state menu. existing devices: switchpoints are calculated from the totals at the first update
+79. energy switchpoints (At0) and totals are written when the device starts (plugin start, device edit saved), not only when the counter changes next: a phase without load showed an empty At0
+80. option "statistics states into the SQL logger": plugin config checkbox "do not write statistics states into the SQL logger" (default off = no change) and in every device edit "default (as set in plugin config) / not written / written". statistics states = min / max / ave today / yesterday (+ At), measurements, today, yesterday, day-x, this / last week, month, year, switchpoints (At0). they are put into / taken out of the device's sqlLoggerIgnoreStates, other entries stay. applied at device start, after the device edit is saved and when the plugin config default changes (statsSqlIgnore.py). switching SQL logging of devices on / off (plugin config) adds / removes only its own entries of sqlLoggerIgnoreStates, it cleared the whole list before
 
 
 

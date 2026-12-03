@@ -218,4 +218,445 @@
         </ConfigUI>
     </Action>         
 
+
+    <Action id="chargerCommands" deviceFilter="self.shellyevcharger">
+        <Name>EV charger: start / stop / max current / limits</Name>
+        <CallbackMethod>chargerCommandsCALLBACKaction</CallbackMethod>
+        <ConfigUI>
+            <Field id="m_start" type="menu" defaultValue="-">
+            	<Label>charging:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="start">start</Option>
+            		<Option value="stop">stop</Option>
+            	</List>
+            </Field>
+            <Field id="m_amps" type="menu" defaultValue="-">
+            	<Label>max current:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="6">6 A</Option>
+            		<Option value="7">7 A</Option>
+            		<Option value="8">8 A</Option>
+            		<Option value="9">9 A</Option>
+            		<Option value="10">10 A</Option>
+            		<Option value="11">11 A</Option>
+            		<Option value="12">12 A</Option>
+            		<Option value="13">13 A</Option>
+            		<Option value="14">14 A</Option>
+            		<Option value="15">15 A</Option>
+            		<Option value="16">16 A</Option>
+            		<Option value="17">17 A</Option>
+            		<Option value="18">18 A</Option>
+            		<Option value="19">19 A</Option>
+            		<Option value="20">20 A</Option>
+            		<Option value="21">21 A</Option>
+            		<Option value="22">22 A</Option>
+            		<Option value="23">23 A</Option>
+            		<Option value="24">24 A</Option>
+            		<Option value="25">25 A</Option>
+            		<Option value="26">26 A</Option>
+            		<Option value="27">27 A</Option>
+            		<Option value="28">28 A</Option>
+            		<Option value="29">29 A</Option>
+            		<Option value="30">30 A</Option>
+            		<Option value="31">31 A</Option>
+            		<Option value="32">32 A</Option>
+            	</List>
+            </Field>
+            <Field id="m_energy" type="menu" defaultValue="-">
+            	<Label>energy limit per charge:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="0">off</Option>
+            		<Option value="1">1 kWh</Option>
+            		<Option value="2">2 kWh</Option>
+            		<Option value="3">3 kWh</Option>
+            		<Option value="4">4 kWh</Option>
+            		<Option value="5">5 kWh</Option>
+            		<Option value="6">6 kWh</Option>
+            		<Option value="7">7 kWh</Option>
+            		<Option value="8">8 kWh</Option>
+            		<Option value="9">9 kWh</Option>
+            		<Option value="10">10 kWh</Option>
+            		<Option value="11">11 kWh</Option>
+            		<Option value="12">12 kWh</Option>
+            		<Option value="13">13 kWh</Option>
+            		<Option value="14">14 kWh</Option>
+            		<Option value="15">15 kWh</Option>
+            		<Option value="16">16 kWh</Option>
+            		<Option value="17">17 kWh</Option>
+            		<Option value="18">18 kWh</Option>
+            		<Option value="19">19 kWh</Option>
+            		<Option value="20">20 kWh</Option>
+            		<Option value="21">21 kWh</Option>
+            		<Option value="22">22 kWh</Option>
+            		<Option value="23">23 kWh</Option>
+            		<Option value="24">24 kWh</Option>
+            		<Option value="25">25 kWh</Option>
+            		<Option value="26">26 kWh</Option>
+            		<Option value="27">27 kWh</Option>
+            		<Option value="28">28 kWh</Option>
+            		<Option value="29">29 kWh</Option>
+            		<Option value="30">30 kWh</Option>
+            		<Option value="31">31 kWh</Option>
+            		<Option value="32">32 kWh</Option>
+            		<Option value="33">33 kWh</Option>
+            		<Option value="34">34 kWh</Option>
+            		<Option value="35">35 kWh</Option>
+            		<Option value="36">36 kWh</Option>
+            		<Option value="37">37 kWh</Option>
+            		<Option value="38">38 kWh</Option>
+            		<Option value="39">39 kWh</Option>
+            		<Option value="40">40 kWh</Option>
+            		<Option value="41">41 kWh</Option>
+            		<Option value="42">42 kWh</Option>
+            		<Option value="43">43 kWh</Option>
+            		<Option value="44">44 kWh</Option>
+            		<Option value="45">45 kWh</Option>
+            		<Option value="46">46 kWh</Option>
+            		<Option value="47">47 kWh</Option>
+            		<Option value="48">48 kWh</Option>
+            		<Option value="49">49 kWh</Option>
+            		<Option value="50">50 kWh</Option>
+            		<Option value="51">51 kWh</Option>
+            		<Option value="52">52 kWh</Option>
+            		<Option value="53">53 kWh</Option>
+            		<Option value="54">54 kWh</Option>
+            		<Option value="55">55 kWh</Option>
+            		<Option value="56">56 kWh</Option>
+            		<Option value="57">57 kWh</Option>
+            		<Option value="58">58 kWh</Option>
+            		<Option value="59">59 kWh</Option>
+            		<Option value="60">60 kWh</Option>
+            		<Option value="61">61 kWh</Option>
+            		<Option value="62">62 kWh</Option>
+            		<Option value="63">63 kWh</Option>
+            		<Option value="64">64 kWh</Option>
+            		<Option value="65">65 kWh</Option>
+            		<Option value="66">66 kWh</Option>
+            		<Option value="67">67 kWh</Option>
+            		<Option value="68">68 kWh</Option>
+            		<Option value="69">69 kWh</Option>
+            		<Option value="70">70 kWh</Option>
+            		<Option value="71">71 kWh</Option>
+            		<Option value="72">72 kWh</Option>
+            		<Option value="73">73 kWh</Option>
+            		<Option value="74">74 kWh</Option>
+            		<Option value="75">75 kWh</Option>
+            		<Option value="76">76 kWh</Option>
+            		<Option value="77">77 kWh</Option>
+            		<Option value="78">78 kWh</Option>
+            		<Option value="79">79 kWh</Option>
+            		<Option value="80">80 kWh</Option>
+            		<Option value="81">81 kWh</Option>
+            		<Option value="82">82 kWh</Option>
+            		<Option value="83">83 kWh</Option>
+            		<Option value="84">84 kWh</Option>
+            		<Option value="85">85 kWh</Option>
+            		<Option value="86">86 kWh</Option>
+            		<Option value="87">87 kWh</Option>
+            		<Option value="88">88 kWh</Option>
+            		<Option value="89">89 kWh</Option>
+            		<Option value="90">90 kWh</Option>
+            		<Option value="91">91 kWh</Option>
+            		<Option value="92">92 kWh</Option>
+            		<Option value="93">93 kWh</Option>
+            		<Option value="94">94 kWh</Option>
+            		<Option value="95">95 kWh</Option>
+            		<Option value="96">96 kWh</Option>
+            		<Option value="97">97 kWh</Option>
+            		<Option value="98">98 kWh</Option>
+            		<Option value="99">99 kWh</Option>
+            		<Option value="100">100 kWh</Option>
+            		<Option value="101">101 kWh</Option>
+            		<Option value="102">102 kWh</Option>
+            		<Option value="103">103 kWh</Option>
+            		<Option value="104">104 kWh</Option>
+            		<Option value="105">105 kWh</Option>
+            		<Option value="106">106 kWh</Option>
+            		<Option value="107">107 kWh</Option>
+            		<Option value="108">108 kWh</Option>
+            		<Option value="109">109 kWh</Option>
+            		<Option value="110">110 kWh</Option>
+            		<Option value="111">111 kWh</Option>
+            		<Option value="112">112 kWh</Option>
+            		<Option value="113">113 kWh</Option>
+            		<Option value="114">114 kWh</Option>
+            		<Option value="115">115 kWh</Option>
+            		<Option value="116">116 kWh</Option>
+            		<Option value="117">117 kWh</Option>
+            		<Option value="118">118 kWh</Option>
+            		<Option value="119">119 kWh</Option>
+            		<Option value="120">120 kWh</Option>
+            	</List>
+            </Field>
+            <Field id="m_time" type="menu" defaultValue="-">
+            	<Label>time limit per charge:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="0">off</Option>
+            		<Option value="10">10 min</Option>
+            		<Option value="20">20 min</Option>
+            		<Option value="30">30 min</Option>
+            		<Option value="60">1 h</Option>
+            		<Option value="90">1 h 30 min</Option>
+            		<Option value="120">2 h</Option>
+            		<Option value="150">2 h 30 min</Option>
+            		<Option value="180">3 h</Option>
+            		<Option value="240">4 h</Option>
+            		<Option value="300">5 h</Option>
+            		<Option value="360">6 h</Option>
+            		<Option value="420">7 h</Option>
+            		<Option value="480">8 h</Option>
+            		<Option value="540">9 h</Option>
+            		<Option value="600">10 h</Option>
+            		<Option value="660">11 h</Option>
+            		<Option value="720">12 h</Option>
+            		<Option value="780">13 h</Option>
+            		<Option value="840">14 h</Option>
+            		<Option value="900">15 h</Option>
+            		<Option value="960">16 h</Option>
+            		<Option value="1020">17 h</Option>
+            		<Option value="1080">18 h</Option>
+            		<Option value="1140">19 h</Option>
+            		<Option value="1200">20 h</Option>
+            	</List>
+            </Field>
+            <Field id="m_autoCharge" type="menu" defaultValue="-">
+            	<Label>auto start when plugged in:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="on">on</Option>
+            		<Option value="off">off</Option>
+            	</List>
+            </Field>
+            <Field id="m_balance" type="menu" defaultValue="-">
+            	<Label>load balancing:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="on">on</Option>
+            		<Option value="off">off</Option>
+            	</List>
+            </Field>
+            <Field id="m_balanceMode" type="menu" defaultValue="-">
+            	<Label>load balancing mode:</Label>
+            	<List>
+            		<Option value="-">unchanged</Option>
+            		<Option value="grid">grid</Option>
+            		<Option value="pv">solar (pv)</Option>
+            	</List>
+            </Field>
+            <Field id="m_label" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+            	<Label>only changed items are sent: settings first, then max current, start / stop last</Label>
+            </Field>
+        </ConfigUI>
+    </Action>
+
+    <Action id="chargerSetting" deviceFilter="self.shellyevcharger">
+        <Name>EV charger: one setting / daily time window</Name>
+        <CallbackMethod>chargerSettingCALLBACKaction</CallbackMethod>
+        <ConfigUI>
+            <Field id="setting" type="menu" defaultValue="start">
+                <Label>what:</Label>
+                <List>
+                    <Option value="start">start charging now</Option>
+                    <Option value="stop">stop charging now</Option>
+                    <Option value="currentLimit">max current (A, 6..32)</Option>
+                    <Option value="window">daily charging time window (24 hour hh:mm)</Option>
+                    <Option value="-1">---------</Option>
+                    <Option value="autoCharge">auto start when car is plugged in (on / off)</Option>
+                    <Option value="chargeLimit">energy limit per charge (kWh)</Option>
+                    <Option value="timeLimit">time limit per charge</Option>
+                    <Option value="randomDelay">random start delay (on / off)</Option>
+                    <Option value="balanceEnable">load balancing (on / off)</Option>
+                    <Option value="balanceMode">load balancing mode (grid / pv)</Option>
+                    <Option value="balanceMaxCurrent">load balancing: max house current (A)</Option>
+                    <Option value="balanceBuffer">load balancing: current buffer (A)</Option>
+                    <Option value="balanceEmIp">load balancing: energy meter IP</Option>
+                </List>
+            </Field>
+            <Field id="value" type="textfield" defaultValue="" visibleBindingId="setting" visibleBindingValue="currentLimit,autoCharge,randomDelay,balanceEnable,balanceMode,balanceMaxCurrent,balanceBuffer,balanceEmIp">
+                <Label>value:</Label>
+            </Field>
+            <Field id="valueLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey" visibleBindingId="setting" visibleBindingValue="currentLimit,autoCharge,randomDelay,balanceEnable,balanceMode,balanceMaxCurrent,balanceBuffer,balanceEmIp">
+                <Label>number, on / off, or text as noted; a variable as %%v:12345%% works too. 16A = 11kW, 32A = 22kW on 3 phases</Label>
+            </Field>
+            <Field id="valueEnergy" type="menu" defaultValue="0" visibleBindingId="setting" visibleBindingValue="chargeLimit">
+            	<Label>energy limit per charge:</Label>
+            	<List>
+            		<Option value="0">off</Option>
+            		<Option value="1">1 kWh</Option>
+            		<Option value="2">2 kWh</Option>
+            		<Option value="3">3 kWh</Option>
+            		<Option value="4">4 kWh</Option>
+            		<Option value="5">5 kWh</Option>
+            		<Option value="6">6 kWh</Option>
+            		<Option value="7">7 kWh</Option>
+            		<Option value="8">8 kWh</Option>
+            		<Option value="9">9 kWh</Option>
+            		<Option value="10">10 kWh</Option>
+            		<Option value="11">11 kWh</Option>
+            		<Option value="12">12 kWh</Option>
+            		<Option value="13">13 kWh</Option>
+            		<Option value="14">14 kWh</Option>
+            		<Option value="15">15 kWh</Option>
+            		<Option value="16">16 kWh</Option>
+            		<Option value="17">17 kWh</Option>
+            		<Option value="18">18 kWh</Option>
+            		<Option value="19">19 kWh</Option>
+            		<Option value="20">20 kWh</Option>
+            		<Option value="21">21 kWh</Option>
+            		<Option value="22">22 kWh</Option>
+            		<Option value="23">23 kWh</Option>
+            		<Option value="24">24 kWh</Option>
+            		<Option value="25">25 kWh</Option>
+            		<Option value="26">26 kWh</Option>
+            		<Option value="27">27 kWh</Option>
+            		<Option value="28">28 kWh</Option>
+            		<Option value="29">29 kWh</Option>
+            		<Option value="30">30 kWh</Option>
+            		<Option value="31">31 kWh</Option>
+            		<Option value="32">32 kWh</Option>
+            		<Option value="33">33 kWh</Option>
+            		<Option value="34">34 kWh</Option>
+            		<Option value="35">35 kWh</Option>
+            		<Option value="36">36 kWh</Option>
+            		<Option value="37">37 kWh</Option>
+            		<Option value="38">38 kWh</Option>
+            		<Option value="39">39 kWh</Option>
+            		<Option value="40">40 kWh</Option>
+            		<Option value="41">41 kWh</Option>
+            		<Option value="42">42 kWh</Option>
+            		<Option value="43">43 kWh</Option>
+            		<Option value="44">44 kWh</Option>
+            		<Option value="45">45 kWh</Option>
+            		<Option value="46">46 kWh</Option>
+            		<Option value="47">47 kWh</Option>
+            		<Option value="48">48 kWh</Option>
+            		<Option value="49">49 kWh</Option>
+            		<Option value="50">50 kWh</Option>
+            		<Option value="51">51 kWh</Option>
+            		<Option value="52">52 kWh</Option>
+            		<Option value="53">53 kWh</Option>
+            		<Option value="54">54 kWh</Option>
+            		<Option value="55">55 kWh</Option>
+            		<Option value="56">56 kWh</Option>
+            		<Option value="57">57 kWh</Option>
+            		<Option value="58">58 kWh</Option>
+            		<Option value="59">59 kWh</Option>
+            		<Option value="60">60 kWh</Option>
+            		<Option value="61">61 kWh</Option>
+            		<Option value="62">62 kWh</Option>
+            		<Option value="63">63 kWh</Option>
+            		<Option value="64">64 kWh</Option>
+            		<Option value="65">65 kWh</Option>
+            		<Option value="66">66 kWh</Option>
+            		<Option value="67">67 kWh</Option>
+            		<Option value="68">68 kWh</Option>
+            		<Option value="69">69 kWh</Option>
+            		<Option value="70">70 kWh</Option>
+            		<Option value="71">71 kWh</Option>
+            		<Option value="72">72 kWh</Option>
+            		<Option value="73">73 kWh</Option>
+            		<Option value="74">74 kWh</Option>
+            		<Option value="75">75 kWh</Option>
+            		<Option value="76">76 kWh</Option>
+            		<Option value="77">77 kWh</Option>
+            		<Option value="78">78 kWh</Option>
+            		<Option value="79">79 kWh</Option>
+            		<Option value="80">80 kWh</Option>
+            		<Option value="81">81 kWh</Option>
+            		<Option value="82">82 kWh</Option>
+            		<Option value="83">83 kWh</Option>
+            		<Option value="84">84 kWh</Option>
+            		<Option value="85">85 kWh</Option>
+            		<Option value="86">86 kWh</Option>
+            		<Option value="87">87 kWh</Option>
+            		<Option value="88">88 kWh</Option>
+            		<Option value="89">89 kWh</Option>
+            		<Option value="90">90 kWh</Option>
+            		<Option value="91">91 kWh</Option>
+            		<Option value="92">92 kWh</Option>
+            		<Option value="93">93 kWh</Option>
+            		<Option value="94">94 kWh</Option>
+            		<Option value="95">95 kWh</Option>
+            		<Option value="96">96 kWh</Option>
+            		<Option value="97">97 kWh</Option>
+            		<Option value="98">98 kWh</Option>
+            		<Option value="99">99 kWh</Option>
+            		<Option value="100">100 kWh</Option>
+            		<Option value="101">101 kWh</Option>
+            		<Option value="102">102 kWh</Option>
+            		<Option value="103">103 kWh</Option>
+            		<Option value="104">104 kWh</Option>
+            		<Option value="105">105 kWh</Option>
+            		<Option value="106">106 kWh</Option>
+            		<Option value="107">107 kWh</Option>
+            		<Option value="108">108 kWh</Option>
+            		<Option value="109">109 kWh</Option>
+            		<Option value="110">110 kWh</Option>
+            		<Option value="111">111 kWh</Option>
+            		<Option value="112">112 kWh</Option>
+            		<Option value="113">113 kWh</Option>
+            		<Option value="114">114 kWh</Option>
+            		<Option value="115">115 kWh</Option>
+            		<Option value="116">116 kWh</Option>
+            		<Option value="117">117 kWh</Option>
+            		<Option value="118">118 kWh</Option>
+            		<Option value="119">119 kWh</Option>
+            		<Option value="120">120 kWh</Option>
+            	</List>
+            </Field>
+            <Field id="valueTime" type="menu" defaultValue="0" visibleBindingId="setting" visibleBindingValue="timeLimit">
+            	<Label>time limit per charge:</Label>
+            	<List>
+            		<Option value="0">off</Option>
+            		<Option value="10">10 min</Option>
+            		<Option value="20">20 min</Option>
+            		<Option value="30">30 min</Option>
+            		<Option value="60">1 h</Option>
+            		<Option value="90">1 h 30 min</Option>
+            		<Option value="120">2 h</Option>
+            		<Option value="150">2 h 30 min</Option>
+            		<Option value="180">3 h</Option>
+            		<Option value="240">4 h</Option>
+            		<Option value="300">5 h</Option>
+            		<Option value="360">6 h</Option>
+            		<Option value="420">7 h</Option>
+            		<Option value="480">8 h</Option>
+            		<Option value="540">9 h</Option>
+            		<Option value="600">10 h</Option>
+            		<Option value="660">11 h</Option>
+            		<Option value="720">12 h</Option>
+            		<Option value="780">13 h</Option>
+            		<Option value="840">14 h</Option>
+            		<Option value="900">15 h</Option>
+            		<Option value="960">16 h</Option>
+            		<Option value="1020">17 h</Option>
+            		<Option value="1080">18 h</Option>
+            		<Option value="1140">19 h</Option>
+            		<Option value="1200">20 h</Option>
+            	</List>
+            </Field>
+            <Field id="evc_windowEnable" type="checkbox" defaultValue="true" visibleBindingId="setting" visibleBindingValue="window">
+                <Label>time window on:</Label>
+            </Field>
+            <Field id="evc_windowStart" type="textfield" defaultValue="07:00" visibleBindingId="setting" visibleBindingValue="window">
+                <Label>start charging at (hh:mm, 24 h):</Label>
+            </Field>
+            <Field id="evc_windowStop" type="textfield" defaultValue="10:00" visibleBindingId="setting" visibleBindingValue="window">
+                <Label>stop charging at (hh:mm, 24 h):</Label>
+            </Field>
+            <Field id="evc_windowDays" type="menu" defaultValue="all" visibleBindingId="setting" visibleBindingValue="window">
+                <Label>days:</Label>
+                <List>
+                    <Option value="all">every day</Option>
+                    <Option value="weekdays">Monday .. Friday</Option>
+                    <Option value="weekend">Saturday, Sunday</Option>
+                </List>
+            </Field>
+        </ConfigUI>
+    </Action>
+
 </Actions>

@@ -26,9 +26,6 @@
 			<Field id="usesInputForOnOff" type="checkbox" defaultValue="false" hidden="true">
 				<Label>usesInputForOnOff</Label>
 			</Field>
-			<Field id="usesInputForOnOff" type="checkbox" defaultValue="false" hidden="true">
-				<Label>usesInputForOnOff</Label>
-			</Field>
 			<Field id="label1" type="label">
 				<Label>Parameters for Shelly-EM device, thsi device hosts only the relay part, the EM part is hosted by the otehr 2 EM devices</Label>
 			</Field>
@@ -79,11 +76,40 @@
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyem-child_1" type="checkbox" defaultValue="true">
+				<Label>meter 1:</Label>
+			</Field>
+			<Field id="childEnable_shellyem-child_2" type="checkbox" defaultValue="true">
+				<Label>meter 2:</Label>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -164,13 +190,13 @@
 
 	<Device type="sensor" id="shellyem-child">
 		<Name>Shelly-EM (SHEM) child</Name>
-		<UiDisplayStateId>status</UiDisplayStateId>
+		<UiDisplayStateId>power</UiDisplayStateId>
 		<ConfigUI>
 			<Field id="isShellyDevice" type="checkbox" defaultValue="true" hidden="yes" />
 			<Field id="MSG" type="textfield" defaultValue="">
 				<Label>message from plugin:</Label>
 			</Field>
-			<Field id="SupportsOnState" type="checkbox" defaultValue="true" hidden="true">
+			<Field id="SupportsOnState" type="checkbox" defaultValue="false" hidden="true">
 				<Label>SupportsOnState</Label>
 			</Field>
 			<Field id="SupportsSensorValue" type="checkbox" defaultValue="true" hidden="true">
@@ -224,11 +250,98 @@
 					<Option value="energyReturned">energyReturned</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableToday" type="menu" defaultValue="default">
+				<Label>energy returned: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy returned: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy returned: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -460,11 +573,30 @@
 				</List>
 			</Field>
 
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyix3-child_1" type="checkbox" defaultValue="true">
+				<Label>input 2:</Label>
+			</Field>
+			<Field id="childEnable_shellyix3-child_2" type="checkbox" defaultValue="true">
+				<Label>input 3:</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -716,6 +848,15 @@
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
 			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
 		</ConfigUI>
 		<States>
 			<!--   this is dev specific -->
@@ -919,11 +1060,43 @@
 			<Field id="SENDTOSHELLYDEVICE-relay_0_max_power" type="textfield" defaultValue="none">
 				<Label>Max power allowed through relay [W]:</Label>
 			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyem3-child_1" type="checkbox" defaultValue="true">
+				<Label>phase A:</Label>
+			</Field>
+			<Field id="childEnable_shellyem3-child_2" type="checkbox" defaultValue="true">
+				<Label>phase B:</Label>
+			</Field>
+			<Field id="childEnable_shellyem3-child_3" type="checkbox" defaultValue="true">
+				<Label>phase C:</Label>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1004,13 +1177,13 @@
 
 	<Device type="sensor" id="shellyem3-child">
 		<Name>Shelly-EM3 (SHEM3) child</Name>
-		<UiDisplayStateId>status</UiDisplayStateId>
+		<UiDisplayStateId>power</UiDisplayStateId>
 		<ConfigUI>
 			<Field id="isShellyDevice" type="checkbox" defaultValue="true" hidden="yes" />
 			<Field id="MSG" type="textfield" defaultValue="">
 				<Label>message from plugin:</Label>
 			</Field>
-			<Field id="SupportsOnState" type="checkbox" defaultValue="true" hidden="true">
+			<Field id="SupportsOnState" type="checkbox" defaultValue="false" hidden="true">
 				<Label>SupportsOnState</Label>
 			</Field>
 			<Field id="SupportsSensorValue" type="checkbox" defaultValue="true" hidden="true">
@@ -1078,11 +1251,106 @@
 					<Option value="120">120A</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableToday" type="menu" defaultValue="default">
+				<Label>energy returned: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy returned: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy returned: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1281,11 +1549,122 @@ the child devices show phase A/B/C (3 phase meters, profile triphase) or one cha
 					<Option value="energyReturned">energyReturned</Option>
 				</List>
 			</Field>
+			<Field id="neutralCurrent" type="menu" defaultValue="device">
+				<Label>neutral current (state currentN):</Label>
+				<List>
+					<Option value="device">from the device (only meters with a neutral current sensor)</Option>
+					<Option value="calc">calculated from the 3 phases (estimate)</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="neutralCurrentLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>calculated: vector sum of phase currents A / B / C with their power factors, 3 phase mode only</Label>
+			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableToday" type="menu" defaultValue="default">
+				<Label>energy returned: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy returned: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy returned: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellypro3em-child_1" type="checkbox" defaultValue="true">
+				<Label>phase A / channel 1:</Label>
+			</Field>
+			<Field id="childEnable_shellypro3em-child_2" type="checkbox" defaultValue="true">
+				<Label>phase B / channel 2:</Label>
+			</Field>
+			<Field id="childEnable_shellypro3em-child_3" type="checkbox" defaultValue="true">
+				<Label>phase C / channel 3:</Label>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1304,6 +1683,11 @@ the child devices show phase A/B/C (3 phase meters, profile triphase) or one cha
 				<ValueType>Float</ValueType>
 				<TriggerLabel>current</TriggerLabel>
 				<ControlPageLabel>current</ControlPageLabel>
+			</State>
+			<State id="neutralErrors">
+				<ValueType>String</ValueType>
+				<TriggerLabel>neutralErrors</TriggerLabel>
+				<ControlPageLabel>neutralErrors</ControlPageLabel>
 			</State>
 			<State id="currentN">
 				<ValueType>Float</ValueType>
@@ -1422,7 +1806,7 @@ the child devices show phase A/B/C (3 phase meters, profile triphase) or one cha
 			<Field id="MSG" type="textfield" defaultValue="">
 				<Label>message from plugin:</Label>
 			</Field>
-			<Field id="SupportsOnState" type="checkbox" defaultValue="true" hidden="true">
+			<Field id="SupportsOnState" type="checkbox" defaultValue="false" hidden="true">
 				<Label>SupportsOnState</Label>
 			</Field>
 			<Field id="SupportsSensorValue" type="checkbox" defaultValue="true" hidden="true">
@@ -1477,11 +1861,106 @@ the child devices show phase A/B/C (3 phase meters, profile triphase) or one cha
 					<Option value="energyReturned">energyReturned</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableToday" type="menu" defaultValue="default">
+				<Label>energy returned: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy returned: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy returned: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepResetEnergy" type="separator"/>
+			<Field id="resetEnergyConfirm" type="checkbox" defaultValue="false">
+				<Label>reset energy + returned energy on the shelly:</Label>
+				<Description>all channels, can not be undone. tick to show the button</Description>
+			</Field>
+			<Field id="resetEnergy" type="button" visibleBindingId="resetEnergyConfirm" visibleBindingValue="true">
+				<Label>set energy counters to 0:</Label>
+				<Title>RESET</Title>
+				<CallbackMethod>buttonResetEnergyCALLBACK</CallbackMethod>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1633,14 +2112,39 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="Temperature">Temperature</Option>
 				</List>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyplusht-child_1" type="checkbox" defaultValue="true">
+				<Label>humidity:</Label>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1776,14 +2280,32 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="Humidity">Humidity</Option>
 				</List>
 			</Field>
-			<Field id="Humidity_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Humidity_EnableMinMax" type="menu" defaultValue="default">
 				<Label>humidity: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -1897,11 +2419,85 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellygen2switch-child_1" type="checkbox" defaultValue="true">
+				<Label>switch 2 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2switch-child_2" type="checkbox" defaultValue="true">
+				<Label>switch 3 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2switch-child_3" type="checkbox" defaultValue="true">
+				<Label>switch 4 (if the device has it):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2063,11 +2659,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Label>Polling frequency, set on the parent device:</Label>
 			</Field>
 			<Field id="expirationSeconds" type="textfield" defaultValue="180" readonly="yes" />
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2214,11 +2871,79 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellygen2cover-child_1" type="checkbox" defaultValue="true">
+				<Label>cover 2 (if the device has it):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2379,11 +3104,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Label>Polling frequency, set on the parent device:</Label>
 			</Field>
 			<Field id="expirationSeconds" type="textfield" defaultValue="180" readonly="yes" />
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2530,11 +3316,85 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellygen2light-child_1" type="checkbox" defaultValue="true">
+				<Label>light 2 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2light-child_2" type="checkbox" defaultValue="true">
+				<Label>light 3 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2light-child_3" type="checkbox" defaultValue="true">
+				<Label>light 4 (if the device has it):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2690,11 +3550,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Label>Polling frequency, set on the parent device:</Label>
 			</Field>
 			<Field id="expirationSeconds" type="textfield" defaultValue="180" readonly="yes" />
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -2836,11 +3757,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -3012,11 +3994,33 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellygen2input-child_1" type="checkbox" defaultValue="true">
+				<Label>input 2 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2input-child_2" type="checkbox" defaultValue="true">
+				<Label>input 3 (if the device has it):</Label>
+			</Field>
+			<Field id="childEnable_shellygen2input-child_3" type="checkbox" defaultValue="true">
+				<Label>input 4 (if the device has it):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -3158,6 +4162,15 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
 			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
 		</ConfigUI>
 		<States>
 			<!--   this is dev specific -->
@@ -3278,11 +4291,96 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="voltage_EnableMinMax" type="menu" defaultValue="default">
+				<Label>voltage: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableToday" type="menu" defaultValue="default">
+				<Label>energy returned: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy returned: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energyReturned_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy returned: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -3316,6 +4414,540 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<ValueType>Float</ValueType>
 				<TriggerLabel>energyReturned</TriggerLabel>
 				<ControlPageLabel>energyReturned</ControlPageLabel>
+			</State>
+			<State id="model">
+				<ValueType>String</ValueType>
+				<TriggerLabel>model</TriggerLabel>
+				<ControlPageLabel>model</ControlPageLabel>
+			</State>
+			<State id="firmware">
+				<ValueType>String</ValueType>
+				<TriggerLabel>firmware</TriggerLabel>
+				<ControlPageLabel>firmware</ControlPageLabel>
+			</State>
+			<State id="wsSubscription">
+				<ValueType>String</ValueType>
+				<TriggerLabel>wsSubscription</TriggerLabel>
+				<ControlPageLabel>wsSubscription</ControlPageLabel>
+			</State>
+			<State id="mqttConnection">
+				<ValueType>String</ValueType>
+				<TriggerLabel>mqttConnection</TriggerLabel>
+				<ControlPageLabel>mqttConnection</ControlPageLabel>
+			</State>
+			<State id="WiFi_rssi">
+				<ValueType>Number</ValueType>
+				<TriggerLabel>WiFi_rssi</TriggerLabel>
+				<ControlPageLabel>WiFi_rssi</ControlPageLabel>
+			</State>
+			<State id="cloud">
+				<ValueType>String</ValueType>
+				<TriggerLabel>cloud</TriggerLabel>
+				<ControlPageLabel>cloud</ControlPageLabel>
+			</State>
+			<State id="software_update_available">
+				<ValueType>String</ValueType>
+				<TriggerLabel>software_update_available</TriggerLabel>
+				<ControlPageLabel>software_update_available</ControlPageLabel>
+			</State>
+			<!--   this is same for all: -->
+			<State id="lastSuccessfullConfigPush">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastSuccessfullConfigPush</TriggerLabel>
+				<ControlPageLabel>lastSuccessfullConfigPush</ControlPageLabel>
+			</State>
+			<State id="action_from_device">
+				<ValueType>String</ValueType>
+				<TriggerLabel>action_from_device</TriggerLabel>
+				<ControlPageLabel>action_from_device</ControlPageLabel>
+			</State>
+			<State id="MAC">
+				<ValueType>String</ValueType>
+				<TriggerLabel>MAC</TriggerLabel>
+				<ControlPageLabel>MAC</ControlPageLabel>
+			</State>
+			<State id="lastMessageFromDevice">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastMessageFromDevice</TriggerLabel>
+				<ControlPageLabel>lastMessageFromDevice</ControlPageLabel>
+			</State>
+			<State id="created">
+				<ValueType>String</ValueType>
+				<TriggerLabel>created</TriggerLabel>
+				<ControlPageLabel>created</ControlPageLabel>
+			</State>
+			<State id="lastStatusChange">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastStatusChange</TriggerLabel>
+				<ControlPageLabel>lastStatusChange</ControlPageLabel>
+			</State>
+			<State id="expired">
+				<ValueType>String</ValueType>
+				<TriggerLabel>expired</TriggerLabel>
+				<ControlPageLabel>expired</ControlPageLabel>
+			</State>
+			<State id="upFor">
+				<ValueType>String</ValueType>
+				<TriggerLabel>upFor</TriggerLabel>
+				<ControlPageLabel>upFor</ControlPageLabel>
+			</State>
+		</States>
+	</Device>
+<Device type="relay" id="shellyevcharger">
+		<Name>Shelly EV wall charger (TopAC 22kW ..)</Name>
+		<UiDisplayStateId>onOffState</UiDisplayStateId>
+		<ConfigUI>
+			<Field id="isShellyDevice" type="checkbox" defaultValue="true" hidden="yes" />
+			<Field id="MSG" type="textfield" defaultValue="">
+				<Label>message from plugin:</Label>
+			</Field>
+			<Field id="SupportsOnState" type="checkbox" defaultValue="true" hidden="true" />
+			<Field id="SupportsSensorValue" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="SupportsStatusRequest" type="checkbox" defaultValue="true" hidden="true" />
+			<Field id="AllowOnStateChange" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="AllowSensorValueChange" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="usesInputForOnOff" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="label1" type="label">
+				<Label>Parameters for Shelly EV chargers. ON = start charging, OFF = stop charging. max current and settings: action or plugin menu &quot;EV charger&quot;</Label>
+			</Field>
+			<Field id="ipNumber" type="textfield" defaultValue="192.168.1.x">
+				<Label>Shelly device IP Number</Label>
+			</Field>
+			<Field id="MAC" type="textfield" defaultValue="" readonly="no">
+				<Label>Shelly device mac number</Label>
+			</Field>
+			<Field id="MAClabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>Only overwrite if you want to replace device, must be unique</Label>
+			</Field>
+			<Field id="devNo" type="textfield" defaultValue="0" hidden="true" />
+			<Field id="pollingFrequency" type="menu" defaultValue="-1">
+				<Label>Polling frequency, how often the plugin requests status from the device:</Label>
+				<List>
+					<Option value="10">every 10 sec</Option>
+					<Option value="30">every 30 sec</Option>
+					<Option value="60">every 60 sec</Option>
+					<Option value="120">every 2 minutes</Option>
+					<Option value="-1">automatic adaptive</Option>
+				</List>
+			</Field>
+			<Field id="pollingFrequencyLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>when the websocket or MQTT is connected the device sends its changes, polling is then at most every 5 minutes</Label>
+			</Field>
+			<Field id="expirationSeconds" type="menu" defaultValue="180">
+				<Label>Device goes to EXPIRED w no message or answer after:</Label>
+				<List>
+					<Option value="180">after 3 minutes</Option>
+					<Option value="600">after 10 minutes</Option>
+					<Option value="1800">after 30 minutes</Option>
+					<Option value="3600">after 1 hour</Option>
+				</List>
+			</Field>
+						<Field id="sepEvc" type="separator"/>
+			<Field id="evcLabel" type="label" fontColor="green">
+				<Label>CHARGER SETTINGS: read from the charger when this edit opens, changed values are sent after SAVE</Label>
+			</Field>
+			<Field id="evc_status" type="textfield" defaultValue="" readonly="yes">
+				<Label>settings:</Label>
+			</Field>
+			<Field id="evc_loaded" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="evc_autoCharge" type="checkbox" defaultValue="true">
+				<Label>start charging automatically when the car is plugged in:</Label>
+			</Field>
+			<Field id="evc_insertHandshake" type="checkbox" defaultValue="true">
+				<Label>handshake with the car when plugged in:</Label>
+			</Field>
+			<Field id="evc_chargeLimit" type="menu" defaultValue="0">
+				<Label>energy limit per charge:</Label>
+				<List>
+					<Option value="0">off</Option>
+					<Option value="1">1 kWh</Option>
+					<Option value="2">2 kWh</Option>
+					<Option value="3">3 kWh</Option>
+					<Option value="4">4 kWh</Option>
+					<Option value="5">5 kWh</Option>
+					<Option value="6">6 kWh</Option>
+					<Option value="7">7 kWh</Option>
+					<Option value="8">8 kWh</Option>
+					<Option value="9">9 kWh</Option>
+					<Option value="10">10 kWh</Option>
+					<Option value="11">11 kWh</Option>
+					<Option value="12">12 kWh</Option>
+					<Option value="13">13 kWh</Option>
+					<Option value="14">14 kWh</Option>
+					<Option value="15">15 kWh</Option>
+					<Option value="16">16 kWh</Option>
+					<Option value="17">17 kWh</Option>
+					<Option value="18">18 kWh</Option>
+					<Option value="19">19 kWh</Option>
+					<Option value="20">20 kWh</Option>
+					<Option value="21">21 kWh</Option>
+					<Option value="22">22 kWh</Option>
+					<Option value="23">23 kWh</Option>
+					<Option value="24">24 kWh</Option>
+					<Option value="25">25 kWh</Option>
+					<Option value="26">26 kWh</Option>
+					<Option value="27">27 kWh</Option>
+					<Option value="28">28 kWh</Option>
+					<Option value="29">29 kWh</Option>
+					<Option value="30">30 kWh</Option>
+					<Option value="31">31 kWh</Option>
+					<Option value="32">32 kWh</Option>
+					<Option value="33">33 kWh</Option>
+					<Option value="34">34 kWh</Option>
+					<Option value="35">35 kWh</Option>
+					<Option value="36">36 kWh</Option>
+					<Option value="37">37 kWh</Option>
+					<Option value="38">38 kWh</Option>
+					<Option value="39">39 kWh</Option>
+					<Option value="40">40 kWh</Option>
+					<Option value="41">41 kWh</Option>
+					<Option value="42">42 kWh</Option>
+					<Option value="43">43 kWh</Option>
+					<Option value="44">44 kWh</Option>
+					<Option value="45">45 kWh</Option>
+					<Option value="46">46 kWh</Option>
+					<Option value="47">47 kWh</Option>
+					<Option value="48">48 kWh</Option>
+					<Option value="49">49 kWh</Option>
+					<Option value="50">50 kWh</Option>
+					<Option value="51">51 kWh</Option>
+					<Option value="52">52 kWh</Option>
+					<Option value="53">53 kWh</Option>
+					<Option value="54">54 kWh</Option>
+					<Option value="55">55 kWh</Option>
+					<Option value="56">56 kWh</Option>
+					<Option value="57">57 kWh</Option>
+					<Option value="58">58 kWh</Option>
+					<Option value="59">59 kWh</Option>
+					<Option value="60">60 kWh</Option>
+					<Option value="61">61 kWh</Option>
+					<Option value="62">62 kWh</Option>
+					<Option value="63">63 kWh</Option>
+					<Option value="64">64 kWh</Option>
+					<Option value="65">65 kWh</Option>
+					<Option value="66">66 kWh</Option>
+					<Option value="67">67 kWh</Option>
+					<Option value="68">68 kWh</Option>
+					<Option value="69">69 kWh</Option>
+					<Option value="70">70 kWh</Option>
+					<Option value="71">71 kWh</Option>
+					<Option value="72">72 kWh</Option>
+					<Option value="73">73 kWh</Option>
+					<Option value="74">74 kWh</Option>
+					<Option value="75">75 kWh</Option>
+					<Option value="76">76 kWh</Option>
+					<Option value="77">77 kWh</Option>
+					<Option value="78">78 kWh</Option>
+					<Option value="79">79 kWh</Option>
+					<Option value="80">80 kWh</Option>
+					<Option value="81">81 kWh</Option>
+					<Option value="82">82 kWh</Option>
+					<Option value="83">83 kWh</Option>
+					<Option value="84">84 kWh</Option>
+					<Option value="85">85 kWh</Option>
+					<Option value="86">86 kWh</Option>
+					<Option value="87">87 kWh</Option>
+					<Option value="88">88 kWh</Option>
+					<Option value="89">89 kWh</Option>
+					<Option value="90">90 kWh</Option>
+					<Option value="91">91 kWh</Option>
+					<Option value="92">92 kWh</Option>
+					<Option value="93">93 kWh</Option>
+					<Option value="94">94 kWh</Option>
+					<Option value="95">95 kWh</Option>
+					<Option value="96">96 kWh</Option>
+					<Option value="97">97 kWh</Option>
+					<Option value="98">98 kWh</Option>
+					<Option value="99">99 kWh</Option>
+					<Option value="100">100 kWh</Option>
+					<Option value="101">101 kWh</Option>
+					<Option value="102">102 kWh</Option>
+					<Option value="103">103 kWh</Option>
+					<Option value="104">104 kWh</Option>
+					<Option value="105">105 kWh</Option>
+					<Option value="106">106 kWh</Option>
+					<Option value="107">107 kWh</Option>
+					<Option value="108">108 kWh</Option>
+					<Option value="109">109 kWh</Option>
+					<Option value="110">110 kWh</Option>
+					<Option value="111">111 kWh</Option>
+					<Option value="112">112 kWh</Option>
+					<Option value="113">113 kWh</Option>
+					<Option value="114">114 kWh</Option>
+					<Option value="115">115 kWh</Option>
+					<Option value="116">116 kWh</Option>
+					<Option value="117">117 kWh</Option>
+					<Option value="118">118 kWh</Option>
+					<Option value="119">119 kWh</Option>
+					<Option value="120">120 kWh</Option>
+				</List>
+			</Field>
+			<Field id="evc_timeLimit" type="menu" defaultValue="0">
+				<Label>time limit per charge:</Label>
+				<List>
+					<Option value="0">off</Option>
+					<Option value="10">10 min</Option>
+					<Option value="20">20 min</Option>
+					<Option value="30">30 min</Option>
+					<Option value="60">1 h</Option>
+					<Option value="90">1 h 30 min</Option>
+					<Option value="120">2 h</Option>
+					<Option value="150">2 h 30 min</Option>
+					<Option value="180">3 h</Option>
+					<Option value="240">4 h</Option>
+					<Option value="300">5 h</Option>
+					<Option value="360">6 h</Option>
+					<Option value="420">7 h</Option>
+					<Option value="480">8 h</Option>
+					<Option value="540">9 h</Option>
+					<Option value="600">10 h</Option>
+					<Option value="660">11 h</Option>
+					<Option value="720">12 h</Option>
+					<Option value="780">13 h</Option>
+					<Option value="840">14 h</Option>
+					<Option value="900">15 h</Option>
+					<Option value="960">16 h</Option>
+					<Option value="1020">17 h</Option>
+					<Option value="1080">18 h</Option>
+					<Option value="1140">19 h</Option>
+					<Option value="1200">20 h</Option>
+				</List>
+			</Field>
+			<Field id="evc_randomDelay" type="checkbox" defaultValue="false">
+				<Label>random start delay:</Label>
+			</Field>
+			<Field id="evc_balanceEnable" type="checkbox" defaultValue="false">
+				<Label>load balancing with a Shelly energy meter:</Label>
+			</Field>
+			<Field id="evc_balanceEmIp" type="textfield" defaultValue="" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>energy meter IP number:</Label>
+			</Field>
+			<Field id="evc_balanceMode" type="menu" defaultValue="grid" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>mode:</Label>
+				<List>
+					<Option value="grid">grid: house current stays below max</Option>
+					<Option value="pv">solar: charge with surplus solar power</Option>
+				</List>
+			</Field>
+			<Field id="evc_balanceMaxCurrent" type="textfield" defaultValue="24" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>max house current per phase (A):</Label>
+			</Field>
+			<Field id="evc_balanceBuffer" type="textfield" defaultValue="2" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>current buffer (A):</Label>
+			</Field>
+			<Field id="evc_balanceExcludeSelf" type="checkbox" defaultValue="true" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>subtract the charger's own current from the meter:</Label>
+			</Field>
+			<Field id="evc_balancePhase" type="textfield" defaultValue="" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>energy meter phase (empty = all):</Label>
+			</Field>
+			<Field id="evc_balanceTimeout" type="menu" defaultValue="keep" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>when the energy meter does not answer:</Label>
+				<List>
+					<Option value="keep">keep charging</Option>
+					<Option value="stop">stop charging</Option>
+				</List>
+			</Field>
+			<Field id="evc_balancePvOverload" type="menu" defaultValue="stop" visibleBindingId="evc_balanceEnable" visibleBindingValue="true">
+				<Label>solar mode, not enough solar power:</Label>
+				<List>
+					<Option value="stop">stop charging</Option>
+					<Option value="grid">continue from the grid</Option>
+				</List>
+			</Field>
+			<Field id="sepEvcWin" type="separator"/>
+			<Field id="evc_restoreMode" type="menu" defaultValue="last">
+				<Label>max current after a charger restart (the charger does not store it, default 8A):</Label>
+				<List>
+					<Option value="last">set back to the value before the restart</Option>
+					<Option value="fixed">set to a fixed value</Option>
+					<Option value="off">leave it as the charger starts</Option>
+				</List>
+			</Field>
+			<Field id="evc_restoreAmps" type="textfield" defaultValue="16" visibleBindingId="evc_restoreMode" visibleBindingValue="fixed">
+				<Label>fixed max current after restart (A, 6..32):</Label>
+			</Field>
+			<Field id="evc_windowEnable" type="checkbox" defaultValue="false">
+				<Label>daily charging time window (plugin starts / stops charging):</Label>
+			</Field>
+			<Field id="evc_windowStart" type="textfield" defaultValue="07:00" visibleBindingId="evc_windowEnable" visibleBindingValue="true">
+				<Label>start charging at (hh:mm, 24 h):</Label>
+			</Field>
+			<Field id="evc_windowStop" type="textfield" defaultValue="10:00" visibleBindingId="evc_windowEnable" visibleBindingValue="true">
+				<Label>stop charging at (hh:mm, 24 h):</Label>
+			</Field>
+			<Field id="evc_windowDays" type="menu" defaultValue="all" visibleBindingId="evc_windowEnable" visibleBindingValue="true">
+				<Label>days:</Label>
+				<List>
+					<Option value="all">every day</Option>
+					<Option value="weekdays">Monday .. Friday</Option>
+					<Option value="weekend">Saturday, Sunday</Option>
+				</List>
+			</Field>
+<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="current_EnableMinMax" type="menu" defaultValue="default">
+				<Label>current: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepPrintPropsStates" type="separator"/>
+			<Field id="printPropsStates" type="button">
+				<Label>print properties and states of this device to indigo log:</Label>
+				<Title>PRINT</Title>
+				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
+		</ConfigUI>
+		<States>
+			<!--   this is dev specific -->
+			<State id="chargerState">
+				<ValueType>
+					<List>
+					<Option value="charger_free">free</Option>
+					<Option value="charger_insert">car plugged in</Option>
+					<Option value="charger_free_fault">free, fault</Option>
+					<Option value="charger_wait">waiting</Option>
+					<Option value="charger_charging">charging</Option>
+					<Option value="charger_pause">paused</Option>
+					<Option value="charger_end">charging ended</Option>
+					<Option value="charger_fault">FAULT</Option>
+					</List>
+				</ValueType>
+				<TriggerLabel>charger state</TriggerLabel>
+				<TriggerLabelPrefix>charger state is</TriggerLabelPrefix>
+				<ControlPageLabel>charger state</ControlPageLabel>
+				<ControlPageLabelPrefix>charger state is</ControlPageLabelPrefix>
+			</State>
+			<State id="startCharging">
+				<ValueType>Boolean</ValueType>
+				<TriggerLabel>startCharging</TriggerLabel>
+				<ControlPageLabel>startCharging</ControlPageLabel>
+			</State>
+			<State id="currentLimit">
+				<ValueType>Number</ValueType>
+				<TriggerLabel>currentLimit</TriggerLabel>
+				<ControlPageLabel>currentLimit</ControlPageLabel>
+			</State>
+			<State id="sessionEnergy">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>sessionEnergy</TriggerLabel>
+				<ControlPageLabel>sessionEnergy</ControlPageLabel>
+			</State>
+			<State id="sessionDuration">
+				<ValueType>Number</ValueType>
+				<TriggerLabel>sessionDuration</TriggerLabel>
+				<ControlPageLabel>sessionDuration</ControlPageLabel>
+			</State>
+			<State id="errors">
+				<ValueType>String</ValueType>
+				<TriggerLabel>errors</TriggerLabel>
+				<ControlPageLabel>errors</ControlPageLabel>
+			</State>
+			<State id="voltageA">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>voltageA</TriggerLabel>
+				<ControlPageLabel>voltageA</ControlPageLabel>
+			</State>
+			<State id="currentA">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>currentA</TriggerLabel>
+				<ControlPageLabel>currentA</ControlPageLabel>
+			</State>
+			<State id="powerA">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>powerA</TriggerLabel>
+				<ControlPageLabel>powerA</ControlPageLabel>
+			</State>
+			<State id="voltageB">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>voltageB</TriggerLabel>
+				<ControlPageLabel>voltageB</ControlPageLabel>
+			</State>
+			<State id="currentB">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>currentB</TriggerLabel>
+				<ControlPageLabel>currentB</ControlPageLabel>
+			</State>
+			<State id="powerB">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>powerB</TriggerLabel>
+				<ControlPageLabel>powerB</ControlPageLabel>
+			</State>
+			<State id="voltageC">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>voltageC</TriggerLabel>
+				<ControlPageLabel>voltageC</ControlPageLabel>
+			</State>
+			<State id="currentC">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>currentC</TriggerLabel>
+				<ControlPageLabel>currentC</ControlPageLabel>
+			</State>
+			<State id="powerC">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>powerC</TriggerLabel>
+				<ControlPageLabel>powerC</ControlPageLabel>
+			</State>
+			<State id="power">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>power</TriggerLabel>
+				<ControlPageLabel>power</ControlPageLabel>
+			</State>
+			<State id="current">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>current</TriggerLabel>
+				<ControlPageLabel>current</ControlPageLabel>
+			</State>
+			<State id="energy">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>energy</TriggerLabel>
+				<ControlPageLabel>energy</ControlPageLabel>
 			</State>
 			<State id="model">
 				<ValueType>String</ValueType>
@@ -3450,6 +5082,15 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -3609,19 +5250,117 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="50400">after 14 hours</Option>
 				</List>
 			</Field>
+			<Field id="sepPresenceUpdates" type="separator"/>
+			<Field id="presenceUpdates" type="menu" defaultValue="enterLeave">
+				<Label>persons in room, update when:</Label>
+				<List>
+					<Option value="enterLeave">0 persons / 1 or more persons (enter / leave)</Option>
+					<Option value="count">every person added / removed</Option>
+					<Option value="off">off, no actions on the device (websocket / polling still update)</Option>
+				</List>
+			</Field>
+			<Field id="presenceUpdatesLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>sets the actions on the device that call the plugin, and how often onOffState / numObjects are written. enter / leave: numObjects is written only when the room becomes empty or occupied</Label>
+			</Field>
+			<Field id="regularUpdateSeconds" type="menu" defaultValue="60">
+				<Label>regular update of all states every:</Label>
+				<List>
+					<Option value="60">1 minute</Option>
+					<Option value="300">5 minutes</Option>
+					<Option value="900">15 minutes</Option>
+					<Option value="0">only as polling frequency above</Option>
+				</List>
+			</Field>
+			<Field id="regularUpdateLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>the plugin asks the device at this interval also while websocket / MQTT are connected, and writes all states incl. numObjects. keep "expired after" longer than this</Label>
+			</Field>
+			<Field id="illuminationUpdates" type="checkbox" defaultValue="true">
+				<Label>illumination (dark / twilight / bright), update on change:</Label>
+			</Field>
+			<Field id="positionUpdateSeconds" type="menu" defaultValue="10">
+				<Label>positions of persons (live tracking), update states every:</Label>
+				<List>
+					<Option value="0">off</Option>
+					<Option value="2">2 secs</Option>
+					<Option value="10">10 secs</Option>
+					<Option value="60">60 secs</Option>
+				</List>
+			</Field>
+			<Field id="positionUpdateLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>while someone is in the room the plugin keeps live tracking on (device sends a position every second). states trackedObjects, nearestDistance, nearestAngle, nearestX/Y, objectPositions. needs websocket or MQTT</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
 			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
 		</ConfigUI>
 		<States>
 			<!--   this is dev specific -->
+			<State id="easyTrigger">
+				<ValueType>
+					<List>
+						<Option value="firstEntered">first person has entered</Option>
+						<Option value="lastLeft">last person has left</Option>
+						<Option value="personEntered">one person has entered</Option>
+						<Option value="personLeft">one person has left</Option>
+						<Option value="none">none (set in between, so the same event twice also fires)</Option>
+					</List>
+				</ValueType>
+				<TriggerLabel>easyTrigger</TriggerLabel>
+				<TriggerLabelPrefix>easyTrigger is</TriggerLabelPrefix>
+				<ControlPageLabel>easyTrigger</ControlPageLabel>
+				<ControlPageLabelPrefix>easyTrigger is</ControlPageLabelPrefix>
+			</State>
+			<State id="easyTriggerTime">
+				<ValueType>String</ValueType>
+				<TriggerLabel>easyTriggerTime</TriggerLabel>
+				<ControlPageLabel>easyTriggerTime</ControlPageLabel>
+			</State>
 			<State id="numObjects">
 				<ValueType>Integer</ValueType>
 				<TriggerLabel>numObjects (persons in main zone)</TriggerLabel>
 				<ControlPageLabel>numObjects</ControlPageLabel>
+			</State>
+			<State id="trackedObjects">
+				<ValueType>Integer</ValueType>
+				<TriggerLabel>trackedObjects (persons seen by live tracking)</TriggerLabel>
+				<ControlPageLabel>trackedObjects (persons seen by live tracking)</ControlPageLabel>
+			</State>
+			<State id="nearestDistance">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>nearestDistance [m]</TriggerLabel>
+				<ControlPageLabel>nearestDistance [m]</ControlPageLabel>
+			</State>
+			<State id="nearestAngle">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>nearestAngle [deg, 0 = straight ahead]</TriggerLabel>
+				<ControlPageLabel>nearestAngle [deg, 0 = straight ahead]</ControlPageLabel>
+			</State>
+			<State id="nearestX">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>nearestX [m, sideways]</TriggerLabel>
+				<ControlPageLabel>nearestX [m, sideways]</ControlPageLabel>
+			</State>
+			<State id="nearestY">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>nearestY [m, away from sensor]</TriggerLabel>
+				<ControlPageLabel>nearestY [m, away from sensor]</ControlPageLabel>
+			</State>
+			<State id="objectPositions">
+				<ValueType>String</ValueType>
+				<TriggerLabel>objectPositions (id: distance angle)</TriggerLabel>
+				<ControlPageLabel>objectPositions (id: distance angle)</ControlPageLabel>
 			</State>
 			<State id="zones">
 				<ValueType>String</ValueType>
@@ -3830,6 +5569,15 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -4041,11 +5789,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 			<Field id="SENDTOSHELLYDEVICE-relay_0_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_1" type="checkbox" defaultValue="true">
+				<Label>external temperature 1 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_2" type="checkbox" defaultValue="true">
+				<Label>external temperature 2 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_3" type="checkbox" defaultValue="true">
+				<Label>external temperature 3 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_humidity_1" type="checkbox" defaultValue="true">
+				<Label>external humidity (if connected):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -4265,11 +6074,48 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 			<Field id="SENDTOSHELLYDEVICE-relay_0_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_1" type="checkbox" defaultValue="true">
+				<Label>external temperature 1 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_2" type="checkbox" defaultValue="true">
+				<Label>external temperature 2 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_3" type="checkbox" defaultValue="true">
+				<Label>external temperature 3 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_humidity_1" type="checkbox" defaultValue="true">
+				<Label>external humidity (if connected):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -4472,14 +6318,56 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 			<Field id="SENDTOSHELLYDEVICE-relay_0_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_1" type="checkbox" defaultValue="true">
+				<Label>external temperature 1 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_2" type="checkbox" defaultValue="true">
+				<Label>external temperature 2 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_3" type="checkbox" defaultValue="true">
+				<Label>external temperature 3 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_humidity_1" type="checkbox" defaultValue="true">
+				<Label>external humidity (if connected):</Label>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -4681,11 +6569,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="0">off</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_1" type="checkbox" defaultValue="true">
+				<Label>external temperature 1 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_2" type="checkbox" defaultValue="true">
+				<Label>external temperature 2 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_3" type="checkbox" defaultValue="true">
+				<Label>external temperature 3 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_humidity_1" type="checkbox" defaultValue="true">
+				<Label>external humidity (if connected):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -4856,11 +6805,72 @@ The device sleeps most of the time: use the built in MQTT broker (plugin config)
 					<Option value="0">off</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_1" type="checkbox" defaultValue="true">
+				<Label>external temperature 1 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_2" type="checkbox" defaultValue="true">
+				<Label>external temperature 2 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_temperature_3" type="checkbox" defaultValue="true">
+				<Label>external temperature 3 (if connected):</Label>
+			</Field>
+			<Field id="childEnable_ext_humidity_1" type="checkbox" defaultValue="true">
+				<Label>external humidity (if connected):</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -5167,11 +7177,56 @@ you can change the device type to 2 relays below</Label>
 					<Option value="all">all</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -5440,11 +7495,63 @@ you can change the device type to roller below</Label>
 			<Field id="SENDTOSHELLYDEVICE-relay_0_name" type="textfield" defaultValue="none" visibleBindingId="SENDTOSHELLYDEVICE-mode" visibleBindingValue="relay">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyswitch25-child_1" type="checkbox" defaultValue="true">
+				<Label>relay 2:</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -5638,11 +7745,56 @@ you can change the device type to roller below</Label>
 			<Field id="SENDTOSHELLYDEVICE-relay_1_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -5861,11 +8013,69 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-relay_0_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shelly4pro-child_1" type="checkbox" defaultValue="true">
+				<Label>relay 2:</Label>
+			</Field>
+			<Field id="childEnable_shelly4pro-child_2" type="checkbox" defaultValue="true">
+				<Label>relay 3:</Label>
+			</Field>
+			<Field id="childEnable_shelly4pro-child_3" type="checkbox" defaultValue="true">
+				<Label>relay 4:</Label>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -6033,11 +8243,56 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-relay_1_name" type="textfield" defaultValue="none">
 				<Label>Set name of relay:</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -6258,11 +8513,32 @@ Parent and child share the same connection, the plugin creates two devices to be
 					<Option value="3600">after 1 hour</Option>
 				</List>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -6479,6 +8755,15 @@ Parent and child share the same connection, the plugin creates two devices to be
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
 			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
 		</ConfigUI>
 		<States>
 			<!--   this is dev specific -->
@@ -6689,14 +8974,39 @@ Parent and child share the same connection, the plugin creates two devices to be
 				</List>
 			</Field>
 
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellytrv-child_1" type="checkbox" defaultValue="true">
+				<Label>valve:</Label>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -6901,6 +9211,15 @@ Parent and child share the same connection, the plugin creates two devices to be
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -7150,11 +9469,56 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-brightness" type="textfield" defaultValue="none">
 				<Label>Set night mode brightness(0-100):</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -7469,11 +9833,56 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-brightness" type="textfield" defaultValue="none">
 				<Label>Set night mode brightness(0-100):</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableToday" type="menu" defaultValue="default">
+				<Label>energy: used today / yesterday:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_EnableHistory" type="menu" defaultValue="default">
+				<Label>energy: day-2 .. day-6, week, month, year:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="energy_Enable15Min" type="menu" defaultValue="default">
+				<Label>energy: used per 15 min:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -7739,11 +10148,32 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-brightness" type="textfield" defaultValue="none">
 				<Label>Set night mode brightness(0-100):</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -7928,11 +10358,32 @@ Parent and child share the same connection, the plugin creates two devices to be
 			<Field id="SENDTOSHELLYDEVICE-brightness" type="textfield" defaultValue="none">
 				<Label>Set night mode brightness(0-100):</Label>
 			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="power_EnableMinMax" type="menu" defaultValue="default">
+				<Label>power: daily max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -8117,14 +10568,39 @@ Parent and child share the same connection, the plugin creates two devices to be
 					<Option value="4">4</Option>
 				</List>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyht-child_1" type="checkbox" defaultValue="true">
+				<Label>humidity:</Label>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -8303,14 +10779,32 @@ Parent and child share the same connection, the plugin creates two devices to be
 					<Option value="10">10</Option>
 				</List>
 			</Field>
-			<Field id="Humidity_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Humidity_EnableMinMax" type="menu" defaultValue="default">
 				<Label>humidity: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -8444,14 +10938,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 					<Option value="C">C</Option>
 				</List>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -8547,14 +11059,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 					<Option value="Humidity">Humidity</Option>
 				</List>
 			</Field>
-			<Field id="Humidity_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Humidity_EnableMinMax" type="menu" defaultValue="default">
 				<Label>humidity: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -8618,7 +11148,7 @@ for connection parameters check the parent (SHELLY host device)</Label>
 			<Field id="SupportsOnState" type="checkbox" defaultValue="true" hidden="true">
 				<Label>SupportsOnState</Label>
 			</Field>
-			<Field id="SupportsSensorValue" type="checkbox" defaultValue="true" hidden="true">
+			<Field id="SupportsSensorValue" type="checkbox" defaultValue="false" hidden="true">
 				<Label>SupportsSensorValue</Label>
 			</Field>
 			<Field id="SupportsStatusRequest" type="checkbox" defaultValue="true" hidden="true">
@@ -8683,10 +11213,10 @@ for connection parameters check the parent (SHELLY host device)</Label>
 					<Option value="57600">after 16 hour</Option>
 				</List>
 			</Field>
-			<Field id="displaySelect" type="menu" defaultValue="Temperature">
+			<Field id="displaySelect" type="menu" defaultValue="Flood" hidden="true">
 				<Label>Property to display in the State Column:</Label>
 				<List>
-					<Option value="Temperature">Temperature</Option>
+					<Option value="Flood">Flood</Option>
 				</List>
 			</Field>
 			<Field id="SENDTOSHELLYDEVICE-sleep_mode_period" type="menu" defaultValue="none">
@@ -8741,8 +11271,12 @@ for connection parameters check the parent (SHELLY host device)</Label>
 					<Option value="C">C</Option>
 				</List>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
-				<Label>temperature: daily min / max / ave:</Label>
+			<Field id="sepChildEnable" type="separator"/>
+			<Field id="childEnableLabel" type="label" fontColor="green">
+				<Label>CHILD DEVICES: untick what is not needed. off = is not created if deleted, ignored if it exists</Label>
+			</Field>
+			<Field id="childEnable_shellyflood-child_1" type="checkbox" defaultValue="true">
+				<Label>temperature:</Label>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
@@ -8750,14 +11284,18 @@ for connection parameters check the parent (SHELLY host device)</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
 			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
 		</ConfigUI>
 		<States>
 			<!--   this is dev specific -->
-			<State id="Temperature">
-				<ValueType>Float</ValueType>
-				<TriggerLabel>Temperature</TriggerLabel>
-				<ControlPageLabel>Temperature</ControlPageLabel>
-			</State>
 			<State id="Flood">
 				<ValueType>String</ValueType>
 				<TriggerLabel>Flood</TriggerLabel>
@@ -8808,6 +11346,179 @@ for connection parameters check the parent (SHELLY host device)</Label>
 				<ValueType>String</ValueType>
 				<TriggerLabel>lastSuccessfullConfigPush</TriggerLabel>
 				<ControlPageLabel>lastSuccessfullConfigPush</ControlPageLabel>
+			</State>
+			<State id="WiFi_rssi">
+				<ValueType>Number</ValueType>
+				<TriggerLabel>WiFi_rssi</TriggerLabel>
+				<ControlPageLabel>WiFi_rssi</ControlPageLabel>
+			</State>
+			<State id="WiFi_ipv4_method">
+				<ValueType>String</ValueType>
+				<TriggerLabel>WiFi_ipv4_method</TriggerLabel>
+				<ControlPageLabel>WiFi_ipv4_method</ControlPageLabel>
+			</State>
+			<State id="cloud">
+				<ValueType>String</ValueType>
+				<TriggerLabel>cloud</TriggerLabel>
+				<ControlPageLabel>cloud</ControlPageLabel>
+			</State>
+			<State id="software_update_available">
+				<ValueType>String</ValueType>
+				<TriggerLabel>software_update_available</TriggerLabel>
+				<ControlPageLabel>software_update_available</ControlPageLabel>
+			</State>
+			<State id="expired">
+				<ValueType>String</ValueType>
+				<TriggerLabel>expired</TriggerLabel>
+				<ControlPageLabel>expired</ControlPageLabel>
+			</State>
+			<State id="upFor">
+				<ValueType>String</ValueType>
+				<TriggerLabel>upFor</TriggerLabel>
+				<ControlPageLabel>upFor</ControlPageLabel>
+			</State>
+		</States>
+	</Device>
+	<Device type="sensor" id="shellyflood-child">
+		<Name>Shelly-Flood Temperature child</Name>
+		<ConfigUI>
+			<Field id="isShellyDevice" type="checkbox" defaultValue="true" hidden="yes" />
+			<Field id="MSG" type="textfield" defaultValue="">
+				<Label>message from plugin:</Label>
+			</Field>
+			<Field id="SupportsOnState" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="SupportsSensorValue" type="checkbox" defaultValue="true" hidden="true" />
+			<Field id="SupportsStatusRequest" type="checkbox" defaultValue="true" hidden="true" />
+			<Field id="AllowOnStateChange" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="AllowSensorValueChange" type="checkbox" defaultValue="false" hidden="true" />
+			<Field id="SupportsBatteryLevel" type="checkbox" defaultValue="true" hidden="true" />
+			<Field id="label1" type="label">
+				<Label>Parameters for Shelly-Flood device</Label>
+			</Field>
+			<Field id="ipNumber" type="textfield" defaultValue="192.168.1.x">
+				<Label>Shelly device IP Number</Label>
+			</Field>
+			<Field id="ipNumberLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>Overwrite existing IP number</Label>
+			</Field>
+			<Field id="MAC" type="textfield" defaultValue="" readonly="no">
+				<Label>Shelly device mac number (w ":")</Label>
+			</Field>
+			<Field id="MAClabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>Only overwrite if you want to replace device, must be unique</Label>
+			</Field>
+			<Field id="devNo" type="textfield" defaultValue="0" hidden="true">
+				<Label>devNo</Label>
+			</Field>
+			<Field id="pollingFrequency" type="menu" defaultValue="-1">
+				<Label>Polling frequency, how often the plugin requests status from the device:</Label>
+				<List>
+					<Option value="10">every 10 sec</Option>
+					<Option value="15">every 15 sec</Option>
+					<Option value="20">every 20 sec</Option>
+					<Option value="30">every 30 sec</Option>
+					<Option value="40">every 40 sec</Option>
+					<Option value="80">every 80 sec</Option>
+					<Option value="120">every 2 minutes</Option>
+					<Option value="180">every 3 minutes</Option>
+					<Option value="-1">automatic adaptive</Option>
+				</List>
+			</Field>
+			<Field id="pollingFrequencyLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+				<Label>can be higher/adaptive if actions are setup on the devices</Label>
+			</Field>
+			<Field id="expirationSeconds" type="menu" defaultValue="43600">
+				<Label>Device goes to EXPIRED w no message or answer after:</Label>
+				<List>
+					<Option value="14400">after 4 hour</Option>
+					<Option value="21600">after 6 hour</Option>
+					<Option value="36000">after 10 hour</Option>
+					<Option value="43600">after 12 hour</Option>
+					<Option value="50400">after 14 hour</Option>
+					<Option value="57600">after 16 hour</Option>
+				</List>
+			</Field>
+			<Field id="displaySelect" type="menu" defaultValue="Temperature">
+				<Label>Property to display in the State Column:</Label>
+				<List>
+					<Option value="Temperature">Temperature</Option>
+				</List>
+			</Field>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
+				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
+			</Field>
+			<Field id="sepPrintPropsStates" type="separator"/>
+			<Field id="printPropsStates" type="button">
+				<Label>print properties and states of this device to indigo log:</Label>
+				<Title>PRINT</Title>
+				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
+			</Field>
+		</ConfigUI>
+		<States>
+			<!--   this is dev specific -->
+			<State id="Temperature">
+				<ValueType>Float</ValueType>
+				<TriggerLabel>Temperature</TriggerLabel>
+				<ControlPageLabel>Temperature</ControlPageLabel>
+			</State>
+			<State id="sleepMode">
+				<ValueType>String</ValueType>
+				<TriggerLabel>sleepMode</TriggerLabel>
+				<ControlPageLabel>sleepMode</ControlPageLabel>
+			</State>
+			<State id="childNo">
+				<ValueType>String</ValueType>
+				<TriggerLabel>childNo</TriggerLabel>
+				<ControlPageLabel>childNo</ControlPageLabel>
+			</State>
+			<!--   this is same for all: -->
+			<State id="lastSuccessfullConfigPush">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastSuccessfullConfigPush</TriggerLabel>
+				<ControlPageLabel>lastSuccessfullConfigPush</ControlPageLabel>
+			</State>
+			<State id="action_from_device">
+				<ValueType>String</ValueType>
+				<TriggerLabel>action_from_device</TriggerLabel>
+				<ControlPageLabel>action_from_device</ControlPageLabel>
+			</State>
+			<State id="MAC">
+				<ValueType>String</ValueType>
+				<TriggerLabel>MAC</TriggerLabel>
+				<ControlPageLabel>MAC</ControlPageLabel>
+			</State>
+			<State id="lastMessageFromDevice">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastMessageFromDevice</TriggerLabel>
+				<ControlPageLabel>lastMessageFromDevice</ControlPageLabel>
+			</State>
+			<State id="created">
+				<ValueType>String</ValueType>
+				<TriggerLabel>created</TriggerLabel>
+				<ControlPageLabel>created</ControlPageLabel>
+			</State>
+			<State id="lastStatusChange">
+				<ValueType>String</ValueType>
+				<TriggerLabel>lastStatusChange</TriggerLabel>
+				<ControlPageLabel>lastStatusChange</ControlPageLabel>
 			</State>
 			<State id="WiFi_rssi">
 				<ValueType>Number</ValueType>
@@ -8963,14 +11674,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 					<Option value="C">C</Option>
 				</List>
 			</Field>
-			<Field id="Temperature_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Temperature_EnableMinMax" type="menu" defaultValue="default">
 				<Label>temperature: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -9182,14 +11911,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 			</Field>
 
 
-			<Field id="Gas_concentration_EnableMinMax" type="checkbox" defaultValue="true">
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="Gas_concentration_EnableMinMax" type="menu" defaultValue="default">
 				<Label>gas concentration: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -9369,14 +12116,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 			</Field>
 
 
-			<Field id="lux_EnableMinMax" type="checkbox" defaultValue="true">
-				<Label>light (lux): daily min / max / ave:</Label>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="lux_EnableMinMax" type="menu" defaultValue="default">
+				<Label>lux: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -9690,14 +12455,32 @@ for connection parameters check the parent (SHELLY host device)</Label>
 			<Field id="SENDTOSHELLYDEVICE-twilight_threshold" type="textfield" defaultValue="none">
 				<Label>light threshold trigger(do not set=none), set to 70000 to be always on:</Label>
 			</Field>
-			<Field id="lux_EnableMinMax" type="checkbox" defaultValue="true">
-				<Label>light (lux): daily min / max / ave:</Label>
+			<Field id="sepMinMax" type="separator"/>
+			<Field id="minMaxLabel" type="label" fontColor="green">
+				<Label>DAILY STATISTICS: min / max (w time) / time weighted average; energy used, today and yesterday</Label>
+			</Field>
+			<Field id="lux_EnableMinMax" type="menu" defaultValue="default">
+				<Label>lux: daily min / max / ave:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="on">on</Option>
+					<Option value="off">off</Option>
+				</List>
 			</Field>
 			<Field id="sepPrintPropsStates" type="separator"/>
 			<Field id="printPropsStates" type="button">
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>
@@ -10337,6 +13120,15 @@ for connection parameters check the parent (SHELLY host device)</Label>
 				<Label>print properties and states of this device to indigo log:</Label>
 				<Title>PRINT</Title>
 				<CallbackMethod>buttonPrintDevPropsStatesCALLBACK</CallbackMethod>
+			</Field>
+			<Field id="sepSqlNoStats" type="separator"/>
+			<Field id="sqlNoStats" type="menu" defaultValue="default">
+				<Label>statistics states (min / max / ave, today .. this / last year) into the SQL logger:</Label>
+				<List>
+					<Option value="default">default (as set in plugin config)</Option>
+					<Option value="no">not written</Option>
+					<Option value="yes">written</Option>
+				</List>
 			</Field>
 		</ConfigUI>
 		<States>

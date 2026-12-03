@@ -30,6 +30,52 @@ http://indigoIP#:port/command  </Label>
 and NOT indigo ports: 8176 or 1176</Label>
 	</Field>
 
+	<Field id="tagLabel" type="label" fontColor="green">
+		<Label>== Device tags (Indigo 2026.1 or newer) ==</Label>
+	</Field>
+	<Field id="tagsEnabled" type="checkbox">
+		<Label>Add a tag to all devices of this plugin:</Label>
+	</Field>
+	<Field id="tagsEnabledLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+		<Label>If ticked, each device of this plugin gets the tag below when it starts, and all devices get it when you save this dialog.
+If the tag does not exist yet, it is created in the Indigo tag library; an existing tag is used as it is.
+The plugin never removes a tag, remove tags in Indigo (also the old tag after you changed the name below).
+This is ignored on Indigo versions before 2026.1.</Label>
+	</Field>
+	<Field id="tagName" type="textfield" visibleBindingId="tagsEnabled" visibleBindingValue="true">
+		<Label>Name of the tag:</Label>
+	</Field>
+	<Field id="tagNameLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey" visibleBindingId="tagsEnabled" visibleBindingValue="true">
+		<Label>Lower case letters, digits and single dashes, e.g. "shelly". Other characters are changed when you save this dialog;
+an empty name becomes "shelly".</Label>
+	</Field>
+	<Field id="tagColor" type="menu" visibleBindingId="tagsEnabled" visibleBindingValue="true">
+		<Label>Color of the tag:</Label>
+		<List>
+			<Option value="1E88E5">blue</Option>
+			<Option value="039BE5">light blue</Option>
+			<Option value="00ACC1">cyan</Option>
+			<Option value="00897B">teal</Option>
+			<Option value="43A047">green</Option>
+			<Option value="9E9D24">olive</Option>
+			<Option value="FBC02D">yellow</Option>
+			<Option value="FB8C00">orange</Option>
+			<Option value="F4511E">deep orange</Option>
+			<Option value="E53935">red</Option>
+			<Option value="D81B60">pink</Option>
+			<Option value="8E24AA">purple</Option>
+			<Option value="5E35B1">deep purple</Option>
+			<Option value="3949AB">indigo</Option>
+			<Option value="6D4C41">brown</Option>
+			<Option value="757575">gray</Option>
+			<Option value="546E7A">blue gray</Option>
+			<Option value="212121">black</Option>
+		</List>
+	</Field>
+	<Field id="tagColorLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey" visibleBindingId="tagsEnabled" visibleBindingValue="true">
+		<Label>Indigo has one color per tag and derives the text and border colors from it. The plugin sets the color of the tag in the
+Indigo tag library to this color at start and when you save this dialog. If you change the color in Indigo, the plugin sets it back.</Label>
+	</Field>
 <!-- ============================ Shelly devices: login, port, connection ============================ -->
 	<Field id="sepShelly" type="separator"/>
 	<Field id="infoLabeluserID" type="label" fontColor="green">
@@ -92,6 +138,17 @@ All devices must be on the same release</Label>
 			<Option value="2" >2 secs</Option>
 			<Option value="5" >5 secs</Option>
 			<Option value="10">10 secs</Option>
+		</List>
+	</Field>
+	<Field	id="analogChangePercent"   type="menu" defaultValue="3">
+		<Label>Update analog states (power, current, power factor, frequency) only if changed by more than (or after 5 minutes):</Label>
+		<List>
+			<Option value="0" >off, all changes</Option>
+			<Option value="1" >1 %</Option>
+			<Option value="2" >2 %</Option>
+			<Option value="3" >3 %</Option>
+			<Option value="5" >5 %</Option>
+			<Option value="10">10 %</Option>
 		</List>
 	</Field>
 
@@ -185,6 +242,50 @@ Unknown devices that connect are probed and created like a scan finds them.</Lab
 		</List>
 	</Field>
 
+<!-- ============================ daily statistics ============================ -->
+	<Field id="sepStats" type="separator"/>
+	<Field id="statsLabel" type="label" fontColor="green">
+		<Label>DAILY STATISTICS: defaults for all devices</Label>
+	</Field>
+	<Field id="statsDefault_Temperature" type="checkbox" defaultValue="true">
+		<Label>temperature: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_Humidity" type="checkbox" defaultValue="true">
+		<Label>humidity: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_Pressure" type="checkbox" defaultValue="true">
+		<Label>pressure: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_Gas_concentration" type="checkbox" defaultValue="true">
+		<Label>gas concentration: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_lux" type="checkbox" defaultValue="true">
+		<Label>lux: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_power" type="checkbox" defaultValue="false">
+		<Label>power: daily max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_current" type="checkbox" defaultValue="false">
+		<Label>current: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_voltage" type="checkbox" defaultValue="false">
+		<Label>voltage: daily min / max / ave:</Label>
+	</Field>
+	<Field id="statsDefault_energyToday" type="checkbox" defaultValue="false">
+		<Label>energy: used today / yesterday:</Label>
+	</Field>
+	<Field id="statsDefault_energyHistory" type="checkbox" defaultValue="false">
+		<Label>energy: day-2 .. day-6, week, month, year:</Label>
+	</Field>
+	<Field id="statsDefault_energy15" type="checkbox" defaultValue="false">
+		<Label>energy: used per 15 min:</Label>
+	</Field>
+	<Field id="statsInfoLabel" type="label" alignWithControl="true" fontSize="small" fontColor="darkgrey">
+		<Label>for devices set to "default" in their device edit (DAILY STATISTICS), each device can also be set to on / off.
+min / max (w time) / time weighted average, today and yesterday. Energy: used since midnight / used in each quarter hour.
+states are added / removed when this is saved</Label>
+	</Field>
+
 <!-- ============================ logging ============================ -->
 	<Field id="sepLogging" type="separator"/>
 	<Field id="loggingLabel" type="label" fontColor="green">
@@ -229,5 +330,11 @@ Unknown devices that connect are probed and created like a scan finds them.</Lab
 	<Field	id="debugSQLSuppresslog" type="checkbox"  > <Label>	 ..  (18) SQL-Suppress-logger:</Label>  </Field>
 	<Field	id="debugSpecial"		type="checkbox"  > <Label>	 ... (S) special debug (only for development):</Label>  </Field>
 	<Field	id="debugall"			type="checkbox"  > <Label>	 ... (99) all of the above .. everything:</Label>  </Field>
+
+	<Field id="sepSqlNoStats" type="separator"/>
+	<Field id="sqlNoStatsDefault" type="checkbox" defaultValue="false">
+		<Label>do not write statistics states into the SQL logger:</Label>
+		<Description>min / max / ave, today, yesterday, day-x, this / last week, month, year, switchpoints. default for all devices, each device edit can change it</Description>
+	</Field>
 
 </PluginConfig>
